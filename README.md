@@ -30,3 +30,6 @@ Z / ← left flipper, / or → right flipper, hold and release Space to launch, 
 - `src/layout.json` is the single source for the table shape. Blender and the physics both read it, so rerun `npm run assets` after changing it.
 - `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
 - `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js, main.js.
+
+## Licence
+[MIT](LICENSE): use, change and share it, keeping the copyright notice. The bundled fonts, Yuji Boku and Shippori Mincho, are under the SIL Open Font License 1.1.
