@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Zenball</title><meta name="description" content="A peaceful 3D pinball table set in a living zen garden."><meta name="theme-color" content="#11170f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23e9d6ad'/><g fill='none' stroke='%23b99c69' stroke-width='1.6'><circle cx='16' cy='16' r='12'/><circle cx='16' cy='16' r='9'/></g><circle cx='16' cy='16' r='5.5' fill='%23525a5c'/><circle cx='14.4' cy='14' r='1.6' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Zenball pinball table"></canvas>
+<div id="hud" hidden>
+  <section id="left"><p class="hour" id="hourName">Dawn</p><div class="ens"><svg viewBox="0 0 120 120" aria-hidden="true"><path class="tr" d="M66 9a51 51 0 1 1-14 .4"/><path id="ring" class="fg" pathLength="100" d="M66 9a51 51 0 1 1-14 .4"/></svg><b id="harm">0</b></div><p class="cap">Harmony</p></section>
+  <section id="right"><p class="lab">Ball</p><div id="balls"><i></i><i></i><i></i></div><p class="lab">Bonus</p><p class="val" id="bonus">×1</p><p class="lab">Butterflies</p><p class="val" id="flock">3</p><p class="lab">Best</p><p class="val sm" id="best">0</p></section>
+  <p id="score" aria-label="Score">0</p>
+  <p id="hint"></p>
+</div>
+<div id="msg" aria-live="polite"><b></b><span></span></div>
+<div id="cover">
+  <div id="load"><h1>Zenball</h1><p id="loadText">Raking the sand</p><div class="bar"><i id="bar"></i></div></div>
+  <div id="menu" hidden><h1>Zenball</h1><p class="sub" id="menuSub">Three balls, one garden, no hurry.</p><button id="play">Begin</button>
+    <dl class="keys"><div><dt><kbd>Z</kbd> <kbd>←</kbd></dt><dd>Left flipper</dd></div><div><dt><kbd>/</kbd> <kbd>→</kbd></dt><dd>Right flipper</dd></div><div><dt><kbd>Space</kbd></dt><dd>Hold and release to launch</dd></div><div><dt><kbd>X</kbd> <kbd>↑</kbd></dt><dd>Nudge</dd></div><div><dt><kbd>C</kbd></dt><dd>Change view</dd></div><div><dt><kbd>P</kbd> <kbd>M</kbd></dt><dd>Pause, mute</dd></div></dl>
+    <p class="touch">Tap the left or right side for the flippers. Hold anywhere to launch, swipe up to nudge.</p></div>
+</div>
+<div id="tools"><button id="bView" aria-label="Change view" title="Change view (C)"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="bMute" aria-label="Mute" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button><button id="bPause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

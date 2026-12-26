@@ -1,0 +1,26 @@
+{
+  "name": "zenball",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/sim.mjs && node tests/game.mjs && node tests/follow.mjs && node tests/flight.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && vite preview",
+    "assets": "blender/all.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "@fontsource/shippori-mincho": "^6.0.0",
+    "@fontsource/yuji-boku": "^6.0.0",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1"
+  },
+  "type": "module",
+  "private": true
+}

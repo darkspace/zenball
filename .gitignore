@@ -1,0 +1,7 @@
+node_modules
+dist
+.claude
+blender/work
+blender/*.blend
+blender/*.blend1
+blender/__pycache__

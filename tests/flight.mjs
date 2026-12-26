@@ -1,0 +1,6 @@
+// node tests/flight.mjs – the title flight must loop seamlessly, stay close to the table and turn gently.
+import assert from 'node:assert/strict'; import { Flight } from '../src/flight.js';
+const F = new Flight(), dt = 1 / 60; let turn = 0, when = 0, jerk = 0, lo = 9, hi = 0, near = 9, lr = 0, pv = null, pd = null, pr = null;
+for (let t = 0; t < F.time + 1; t += dt) { const a = F.sample(t), b = F.sample(t + dt), v = b.pos.map((x, k) => (x - a.pos[k]) / dt), d = a.look.map((x, k) => x - a.pos[k]), l = Math.hypot(...d), u = d.map((x) => x / l); if (pd) { const w = Math.acos(Math.min(1, u[0] * pd[0] + u[1] * pd[1] + u[2] * pd[2])) / dt * 57.3; if (w > turn) { turn = w; when = t; } jerk = Math.max(jerk, Math.hypot(...v.map((x, k) => x - pv[k])) / dt); lr = Math.max(lr, Math.abs(a.roll - pr) / dt * 57.3); } pd = u; pv = v; pr = a.roll; lo = Math.min(lo, a.pos[2]); hi = Math.max(hi, a.pos[2]); near = Math.min(near, l); }
+console.log(`loop ${F.time.toFixed(1)} s, height ${lo.toFixed(2)}–${hi.toFixed(2)}, fastest turn ${turn.toFixed(0)}°/s at ${when.toFixed(1)} s, roll rate ${lr.toFixed(0)}°/s, acceleration ${jerk.toFixed(1)}, nearest gaze ${near.toFixed(2)}`);
+assert(turn < 75 && lr < 30 && jerk < 9 && near > .9 && hi < 4.6);
