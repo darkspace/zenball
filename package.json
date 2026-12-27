@@ -11,7 +11,7 @@
     "assets": "blender/all.sh"
   },
   "keywords": [],
-  "author": "",
+  "author": "Kevin Bagnall",
   "dependencies": {
     "@fontsource/shippori-mincho": "^6.0.0",
     "@fontsource/yuji-boku": "^6.0.0",
@@ -23,5 +23,5 @@
   },
   "type": "module",
   "private": true,
-  "license": "MIT"
+  "license": "PolyForm-Noncommercial-1.0.0"
 }

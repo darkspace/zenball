@@ -41,4 +41,6 @@ Pick one on the title or pause screen, or press S while playing. Everything on t
 Add `?debug` to the address (or use `npm run dev`) and press F to fly freely. Click to look with the mouse, WASD to move, E/Q up/down, Shift fast, Alt slow, wheel sets the speed, P freezes the scene, F or Esc exits.
 
 ## Licence
-[MIT](LICENSE): use, change and share it, keeping the copyright notice. The bundled fonts, Yuji Boku and Shippori Mincho, are under the SIL Open Font License 1.1.
+Copyright 2026 Kevin Bagnall. Zenball is under the [PolyForm Noncommercial License 1.0.0](LICENSE): you may play, change and share it for noncommercial purposes, as long as you pass on the licence and the copyright notice. Commercial use is not allowed.
+
+Three.js and the bundled fonts, Yuji Boku and Shippori Mincho, keep [their own licences](public/third-party-licenses.txt).
