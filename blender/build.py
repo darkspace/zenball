@@ -168,8 +168,8 @@ def bridge(b):
     q = np.linspace(-hf, hf, 22)
     for sg in (-1, 1):
         y = by + sg * dp / 2
-        for off, r_ in ((-.03, .045), (.36, .032), (.22, .02)): tube(dk, np.stack([bx + q, np.full(22, y), z(q) + off], 1), r_, 8, W0 * (.8 if off < 0 else 1.05))
-        for x in np.linspace(-hf, hf, 7): bbox(dk, (.07, .07, .46), (bx + x, y, z(x) + .19), None, .01, W0 * .95); lathe(dk, [(.0, .09), (.03, .07), (.046, .03), (.03, 0), (.05, -.01)], (bx + x, y, z(x) + .43), 10, W0 * 1.1)
+        for off, r_ in ((-.03, .045), (.27, .032), (.16, .02)): tube(dk, np.stack([bx + q, np.full(22, y), z(q) + off], 1), r_, 8, W0 * (.8 if off < 0 else 1.05))
+        for x in np.linspace(-hf, hf, 7): bbox(dk, (.07, .07, .37), (bx + x, y, z(x) + .145), None, .01, W0 * .95); lathe(dk, [(.0, .09), (.03, .07), (.046, .03), (.03, 0), (.05, -.01)], (bx + x, y, z(x) + .34), 10, W0 * 1.1)
 for b in L['bridges']: bridge(b)
 
 def lantern(l):
@@ -198,9 +198,7 @@ for sx in (-hw, hw):
     for rr, th in ((r_ * .93, .035), (r_ * .62, .022)): tube(g, np.stack([np.full(37, sx), rr * np.cos(an), rr * np.sin(an)], 1), th, 7, B1, False)
     for k in range(8): a = k * math.pi / 4; bbox(g, (.035, r_ * .9, .05), (sx, math.cos(a) * r_ * .45, math.sin(a) * r_ * .45), rot(a, 0, 0), .006, B1 * .85)
 for k in range(14): a = k * 2 * math.pi / 14; bbox(g, (hw * 2 + .06, .27, .028), (0, math.cos(a) * r_ * .86, math.sin(a) * r_ * .86), rot(a + .28, 0, 0), .005, B1 * R.uniform(.8, 1.1), seed=k)
-tube(g, [(-hw - .16, 0, 0), (hw + .1, 0, 0)], .06, 12, lhex('#6b4526')); g.build('wheel', 'cypress', dyn).location = (w['x'], w['y'], .52)
-for sg in (-1, 1): bbox(S['darkwood'], (.08, .08, .72), (w['x'] - hw - .13, w['y'] + sg * .17, .28), rot(sg * .42, 0, 0), .01, lhex('#6b4526'))
-bbox(S['darkwood'], (.1, .2, .12), (w['x'] - hw - .13, w['y'], .54), None, .015, lhex('#5c3a20'))
+tube(g, [(-hw - .1, 0, 0), (hw + .1, 0, 0)], .06, 12, lhex('#6b4526')); g.build('wheel', 'cypress', dyn).location = (w['x'], w['y'], w['h']) # hangs just high enough for the ball to roll underneath
 sx, sy = 4.3, 4.15; sz = gh(sx, sy); g = MB(); q = np.linspace(-.42, .62, 14); tube(g, np.stack([-q, 0 * q, 0 * q], 1), .085 + .012 * (np.arange(14) % 5 == 2), 14, (1, .97, .8), uvs=.3); g.build('shishi', 'bamboo', dyn).location = (sx, sy, sz + .5)
 for sg in (-1, 1): tube(S['bamboo'], [(sx, sy + sg * .14, sz - .1), (sx, sy + sg * .14, sz + .62)], .035, 9, (.9, .85, .6))
 tube(S['bamboo'], [(sx - .25 + 1.0, sy + .05, sz + 1.35), (sx - .35, sy, sz + 1.02)], .055, 10, (1, .95, .75)); lathe(S['granite'], [(.0, .12), (.2, .12), (.26, .2), (.32, .18), (.34, 0), (.3, -.05)], (sx - .68, sy, sz), 20, lhex('#77786f'))
@@ -246,6 +244,13 @@ for k, g_ in enumerate(L['guides']):
     for i in (1, 15, len(P) - 3): screw(P[i], .47)
     mossball((*P[8], .46), .15, 9 + k); mossball((*P[24], .46), .14, 11 + k); rock(S['rock'], (*P[19], .5), .13, 70 + k, 3, .7, .15, .3, lhex('#8f8d85'))
 
+# the stones that narrow the gutter mouths, and the bamboo pipe at the foot of each gutter that tips a lost ball back up (no draws from R here: the planting depends on their order)
+for k, q in enumerate(L['stones']): rock(S['rock'], (q['x'], q['y'], .16), (q['r'] * 1.12, q['r'] * 1.12, .34), 90 + k, 4, .8, .12, .35, lhex('#85857e'), mossy=.3, rz=.4 + k); mossball((q['x'], q['y'], .42), .15, 15 + k)
+for k in L['kickers']:
+    x, y, z = k['x'], k['y'] - .94, gh(k['x'], k['y'] - .94); g = MB(); q = np.linspace(-.36, .75, 15); tube(g, np.stack([0 * q, q, 0 * q], 1), .105 + .014 * (np.arange(15) % 5 == 2), 16, (1, .97, .8), uvs=.3); g.build('kicker_' + k['id'], 'bamboo', dyn).location = (x, y, .6)
+    for sg in (-1, 1): tube(S['bamboo'], [(x + sg * .16, y, z - .05), (x + sg * .16, y, .72)], .035, 9, (.9, .85, .6))
+    tube(S['bamboo'], [(x - .2, y, .6), (x + .2, y, .6)], .022, 8, (.6, .5, .32))
+
 font = None
 for fp in ('/run/host/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc', '/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc', '/run/host/fonts/opentype/noto/NotoSerifCJK-Bold.ttc'):
     if os.path.exists(fp): font = bpy.data.fonts.load(fp); break
@@ -279,7 +284,7 @@ for f_ in L['flippers']:
 tick('playfield parts')
 
 # ================= drain, lane, plunger, cabinet =================
-dr = L['drain']; lathe(S['steel'], [(dr['r'] + .02, .0), (dr['r'] + .03, .035), (dr['r'] - .03, .045), (dr['r'] - .05, .02), (dr['r'] - .05, -.5)], (dr['x'], dr['y'], 0), 40, lhex('#a8a294')); lathe(S['black'], [(0, -.02), (dr['r'] - .03, -.015)], (dr['x'], dr['y'], .012), 32, (.004, .005, .005))
+# the drain is a whirlpool drawn in the water (src/water.js), so nothing is modelled here
 BR = lhex('#c9a24e')
 for k in ('apronL', 'apronR'): a, b = W[k]; tube(S['brass'], [(*a, .13), (*b, .13)], .045, 10, BR); [lathe(S['brass'], [(.05, 0), (.05, .12)], (*(np.array(a) * (1 - t) + np.array(b) * t), 0), 10, BR * .8) for t in (.02, .33, .66, .98)]
 wn = S['walnut']; c1 = (1, 1, 1)
@@ -312,6 +317,7 @@ B_, Lf, Pt = S['bark'], S['leaf'], S['petal']
 bonsai(B_, Lf, (-3.95, 8.75, gh(-3.95, 8.75)), 1.12, 3, (-.35, 0), 9); bonsai(B_, Lf, (3.85, 8.6, gh(3.85, 8.6)), 1.12, 5, (.5, 0), 9); bonsai(B_, Lf, (-4.15, -9.1, 0.02), .46, 8, (.5, 0), 6)
 cherry(B_, Pt, Lf, (-4.35, 4.3, gh(-4.35, 4.3)), 1.25, 2, [(.12, .1, 1), (-.1, -.2, .9)], 620); cherry(B_, Pt, Lf, (1.95, 9.3, gh(1.95, 9.3)), 1.55, 6, [(.05, 0, 1), (.5, 0, .9)], 760); cherry(B_, Pt, Lf, (-2.4, 9.2, gh(-2.4, 9.2)), 1.3, 9, [(-.3, 0, 1)], 420)
 def plant(fn, x, y, *a, lift=0., rr=.3, **k):
+    if any(abs(x - k['x']) < .4 and -1.6 < y - k['y'] < -.3 for k in L['kickers']): return # room for the bamboo pipes
     z = gh(x, y) + lift
     if rail_clear((x, y, z + .15), rr): fn(Lf, (x, y, z), *a, **k)
 for i, (x, y, s, az) in enumerate([(-4.3, 7.0, .95, 0), (4.35, 6.6, 1., 3.1), (4.45, 5.4, .8, 3.1), (4.55, 3.0, .8, 3.3), (4.6, 2.2, .7, 3.3), (-4.5, 5.7, .8, 0), (1.45, 6.35, .8, -1.5), (1.15, 5.45, .6, -1.2), (-4.65, 2.3, .55, -.5), (-1.75, 5.35, .5, -1.5), (3.6, 7.2, .8, 3), (-3.3, 8.2, .8, -1), (-3.2, -9.45, .62, 1.4), (-2.6, 8.5, .8, -1.4), (3.65, 1.2, .5, 3), (-4.7, -2.4, .5, 0), (4.3, -2.3, .4, 2)]): plant(fern, x, y, s, i, 12, rr=.18 * s)

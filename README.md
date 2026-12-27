@@ -24,18 +24,25 @@ Pick one on the title or pause screen, or press S while playing. Everything on t
 - Winding Stream (the default): about three-quarter speed
 - Waterfall (quick): full speed
 
+## Sound
+Everything is synthesised in the browser and placed in 3D, so it is best on headphones: the waterfall swells as the camera comes near it, and each ball, bumper and chime is heard from where it is. Balls sound different on sand, bamboo and wire, and go muffled behind the waterfall. The garden changes with the hour: birds at dawn, cicadas at noon, a dove at dusk, crickets and a frog at night.
+
 ## How to play
 - Everything you hit adds Harmony. At 100 the light moves on: Dawn, Noon, Dusk, Night.
 - Four elements tiles (left bank) light the moon pool under the waterfall. Shoot it for three-ball Moon viewing with doubled scores.
+- While the ball is protected (after each launch too), a lost ball is carried back by the stream and rises from the moon pool.
 - Stillness tiles (right bank) protect the ball for 12 seconds and raise the bonus.
 - Bamboo path and Torii gate: chain them within 9 seconds for Flow. Each one adds a butterfly.
 - Light all four lotus lanes to raise the bonus. Flippers rotate the lit lanes.
+- A bamboo pipe waits at the foot of each side gutter. While its green arrow is lit it tips one lost ball back into play. Both are ready at the start of every ball; the four elements tiles relight the left one and the stillness tiles the right one.
+- The water wheel hangs just above the ball. Roll underneath to spin it for a few points.
 - Skill shot: land in the moon pool straight from the launch.
+- The moon pool always lets the ball go at a slight angle, so it never drops straight between the flippers.
 
 ## Layout
 - `src/layout.json` is the single source for the table shape. Blender and the physics both read it, so rerun `npm run assets` after changing it.
 - `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art), skybox.py (the lake garden all around, as separate daylight and lantern-light panoramas). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
-- `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js, main.js.
+- `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js (instruments and 3D placement), life.js (birds, crickets, wind, wings), main.js.
 
 ## Developer camera
 Add `?debug` to the address (or use `npm run dev`) and press F to fly freely. Click to look with the mouse, WASD to move, E/Q up/down, Shift fast, Alt slow, wheel sets the speed, P freezes the scene, F or Esc exits.

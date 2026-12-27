@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tests/sim.mjs && node tests/game.mjs && node tests/follow.mjs && node tests/flight.mjs",
+    "test": "node tests/sim.mjs && node tests/game.mjs && node tests/follow.mjs && node tests/flight.mjs && node tests/falls.mjs && node tests/kick.mjs && node tests/under.mjs",
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && vite preview",

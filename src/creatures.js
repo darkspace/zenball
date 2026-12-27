@@ -24,7 +24,7 @@ export class Butterflies {
   }
   reset(n) { while (this.list.length > n) { const b = this.list.pop(); if (b.perch) b.perch.used = false; this.scene.remove(b.g); } while (this.list.length < n) this.add(this.list.length % 4); }
   pick(b) { b.goal.set(rnd(-4.4, 4.4), rnd(1.1, 3.1), rnd(-8.2, 8.4)); b.goal.y = Math.max(b.goal.y, this.hm.top(b.goal.x, b.goal.z, .24) + .45); }
-  startle(pos, r = 1.6) { for (const b of this.list) if (b.p.distanceTo(pos) < r) { if (b.perch) { b.perch.used = false; b.perch = null; } b.state = 'fly'; b.t = rnd(4, 9); b.v.add(b.p.clone().sub(pos).setY(0).normalize().multiplyScalar(2.2)).setY(2.4); this.pick(b); b.goal.y = 3; } }
+  startle(pos, r = 1.6) { for (const b of this.list) if (b.p.distanceTo(pos) < r) { this.onFlap?.(b.p, true); if (b.perch) { b.perch.used = false; b.perch = null; } b.state = 'fly'; b.t = rnd(4, 9); b.v.add(b.p.clone().sub(pos).setY(0).normalize().multiplyScalar(2.2)).setY(2.4); this.pick(b); b.goal.y = 3; } }
   update(dt, t) {
     for (const b of this.list) {
       b.t -= dt;
@@ -32,7 +32,7 @@ export class Butterflies {
         if (b.t < 0 && !b.perch) { const free = this.perches.filter((p) => !p.used); if (free.length) { b.perch = free[Math.floor(Math.random() * free.length)]; b.perch.used = true; b.state = 'land'; } else { b.t = 5; } }
         else if (b.p.distanceTo(b.goal) < .7) this.pick(b);
       }
-      if (b.state === 'rest') { b.p.lerp(b.perch.pos, 1 - Math.exp(-8 * dt)); if (b.t < 0) { b.perch.used = false; b.perch = null; b.state = 'fly'; b.t = rnd(6, 16); b.v.set(rnd(-.5, .5), 1.6, rnd(-.5, .5)); this.pick(b); } }
+      if (b.state === 'rest') { b.p.lerp(b.perch.pos, 1 - Math.exp(-8 * dt)); if (b.t < 0) { this.onFlap?.(b.p, false); b.perch.used = false; b.perch = null; b.state = 'fly'; b.t = rnd(6, 16); b.v.set(rnd(-.5, .5), 1.6, rnd(-.5, .5)); this.pick(b); } }
       else {
         if (b.state === 'land') { const q = b.perch.pos; b.goal.copy(q); b.goal.y += Math.min(1.1, Math.max(0, Math.hypot(q.x - b.p.x, q.z - b.p.z) - .05) * 1.6); } // come down from above
         const d = b.goal.clone().sub(b.p), ds = d.length(); const want = d.multiplyScalar((b.state === 'land' ? Math.min(1.5, ds * 1.6 + .15) : 1.5) / (ds + 1e-4)); const wob = b.state === 'land' ? Math.min(1, ds) : 1;

@@ -7,7 +7,7 @@ export const PITCH = .72; // camera angle above the table, radians (about 41 deg
 export class Follow {
   constructor() { this.x = 0; this.y = -5; this.h = 0; this.d = 12; this.lead = 0; this.v = {}; this.id = 0; this.loose = 1; }
   pick(balls) { // stay on one ball; in multiball switch only when another is clearly closer to the flippers
-    const live = balls.filter((b) => b.mode !== 'held'), pool = live.length ? live : balls; const cur = pool.find((b) => b.id === this.id); let low = null; for (const b of pool) if (!low || b.y < low.y) low = b;
+    const live = balls.filter((b) => b.mode !== 'held' || b.cup), pool = live.length ? live : balls; const cur = pool.find((b) => b.id === this.id); let low = null; for (const b of pool) if (!low || b.y < low.y) low = b;
     return cur && low.y > cur.y - 2.2 ? cur : low;
   }
   update(balls, dt, aspect, on) {
