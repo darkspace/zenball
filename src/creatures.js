@@ -4,9 +4,16 @@ import { U, tex } from './materials.js';
 import L from './layout.json' with { type: 'json' };
 const V = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a);
 
+// Highest solid point over each patch of the table, so butterflies stand on things and never fly through them.
+export class Heights {
+  constructor(meshes, cell = .08) { this.c = cell; this.w = Math.ceil(10.4 / cell); this.d = Math.ceil(21 / cell); this.h = new Float32Array(this.w * this.d); const p = new V();
+    for (const m of meshes) { m.updateWorldMatrix(true, false); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); const k = this.at(p.x, p.z); if (k >= 0 && p.y > this.h[k]) this.h[k] = p.y; } } }
+  at(x, z) { const i = Math.floor((x + 5.2) / this.c), j = Math.floor((z + 10.5) / this.c); return i < 0 || j < 0 || i >= this.w || j >= this.d ? -1 : j * this.w + i; }
+  top(x, z, r = 0) { let o = 0; for (let a = -r; a <= r + 1e-6; a += this.c) for (let b = -r; b <= r + 1e-6; b += this.c) { const k = this.at(x + a, z + b); if (k >= 0 && this.h[k] > o) o = this.h[k]; } return o; }
+}
 export class Butterflies {
-  constructor(scene, perches, max = 18) {
-    this.scene = scene; this.perches = perches; this.list = []; this.max = max; this.lit = { value: new THREE.Color(1, 1, 1) };
+  constructor(scene, perches, heights, max = 18) {
+    this.scene = scene; this.hm = heights; this.perches = perches; this.list = []; this.max = max; this.lit = { value: new THREE.Color(1, 1, 1) };
     this.geos = [0, 1, 2, 3].map((s) => { const g = new THREE.PlaneGeometry(1, 1, 3, 1); g.translate(.5, 0, 0); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * .985 + .006 + (s % 2)) / 2, (uv.getY(i) * .985 + .006 + (s >> 1)) / 2); return g; });
     this.mat = new THREE.MeshBasicMaterial({ map: tex.butterflies, alphaTest: .45, side: THREE.DoubleSide }); // coloured per frame from the scene light
     this.shadowMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .22, depthWrite: false, alphaMap: null });
@@ -16,22 +23,23 @@ export class Butterflies {
     const b = { g, r, l, s, species, p: from ? from.clone() : new V(rnd(-4, 4), rnd(2, 4), rnd(-8, 6)), v: new V(), ph: rnd(0, 9), state: 'fly', t: rnd(3, 9), goal: new V(), yaw: rnd(0, 6), glide: 0, perch: null }; this.pick(b); this.scene.add(g); this.list.push(b); return b;
   }
   reset(n) { while (this.list.length > n) { const b = this.list.pop(); if (b.perch) b.perch.used = false; this.scene.remove(b.g); } while (this.list.length < n) this.add(this.list.length % 4); }
-  pick(b) { b.goal.set(rnd(-4.4, 4.4), rnd(1.1, 3.1), rnd(-8.2, 8.4)); }
+  pick(b) { b.goal.set(rnd(-4.4, 4.4), rnd(1.1, 3.1), rnd(-8.2, 8.4)); b.goal.y = Math.max(b.goal.y, this.hm.top(b.goal.x, b.goal.z, .24) + .45); }
   startle(pos, r = 1.6) { for (const b of this.list) if (b.p.distanceTo(pos) < r) { if (b.perch) { b.perch.used = false; b.perch = null; } b.state = 'fly'; b.t = rnd(4, 9); b.v.add(b.p.clone().sub(pos).setY(0).normalize().multiplyScalar(2.2)).setY(2.4); this.pick(b); b.goal.y = 3; } }
   update(dt, t) {
     for (const b of this.list) {
       b.t -= dt;
       if (b.state === 'fly') {
-        if (b.t < 0 && !b.perch) { const free = this.perches.filter((p) => !p.used); if (free.length) { b.perch = free[Math.floor(Math.random() * free.length)]; b.perch.used = true; b.goal.copy(b.perch.pos); b.state = 'land'; } else { b.t = 5; } }
+        if (b.t < 0 && !b.perch) { const free = this.perches.filter((p) => !p.used); if (free.length) { b.perch = free[Math.floor(Math.random() * free.length)]; b.perch.used = true; b.state = 'land'; } else { b.t = 5; } }
         else if (b.p.distanceTo(b.goal) < .7) this.pick(b);
       }
       if (b.state === 'rest') { b.p.lerp(b.perch.pos, 1 - Math.exp(-8 * dt)); if (b.t < 0) { b.perch.used = false; b.perch = null; b.state = 'fly'; b.t = rnd(6, 16); b.v.set(rnd(-.5, .5), 1.6, rnd(-.5, .5)); this.pick(b); } }
       else {
+        if (b.state === 'land') { const q = b.perch.pos; b.goal.copy(q); b.goal.y += Math.min(1.1, Math.max(0, Math.hypot(q.x - b.p.x, q.z - b.p.z) - .05) * 1.6); } // come down from above
         const d = b.goal.clone().sub(b.p), ds = d.length(); const want = d.multiplyScalar((b.state === 'land' ? Math.min(1.5, ds * 1.6 + .15) : 1.5) / (ds + 1e-4)); const wob = b.state === 'land' ? Math.min(1, ds) : 1;
-        want.x += (Math.sin(t * 1.7 + b.ph) + Math.sin(t * 3.9 + b.ph * 2)) * .55 * wob; want.z += Math.cos(t * 1.9 + b.ph * 1.3) * .7 * wob; want.y += Math.sin(t * 3.1 + b.ph) * .75 * wob; b.v.lerp(want, 1 - Math.exp(-2.6 * dt)); b.p.addScaledVector(b.v, dt); if (b.p.y < .3 && b.state === 'fly') b.p.y = .3;
-        if (b.state === 'land' && ds < .09) { b.state = 'rest'; b.t = rnd(5, 14); }
+        want.x += (Math.sin(t * 1.7 + b.ph) + Math.sin(t * 3.9 + b.ph * 2)) * .55 * wob; want.z += Math.cos(t * 1.9 + b.ph * 1.3) * .7 * wob; want.y += Math.sin(t * 3.1 + b.ph) * .75 * wob; b.v.lerp(want, 1 - Math.exp(-2.6 * dt)); b.p.addScaledVector(b.v, dt); const near = b.perch ? Math.hypot(b.perch.pos.x - b.p.x, b.perch.pos.z - b.p.z) : 9, floor = near < .35 ? b.perch.pos.y : Math.max(this.hm.top(b.p.x, b.p.z, .24), this.hm.top(b.p.x + b.v.x * .35, b.p.z + b.v.z * .35, .24)) + .3; if (b.p.y < floor) { b.p.y += (floor - b.p.y) * (1 - Math.exp(-7 * dt)); b.v.y = Math.max(b.v.y, .4); } // rise over whatever is ahead
+        if (b.state === 'land' && b.p.distanceTo(b.perch.pos) < .09) { b.state = 'rest'; b.t = rnd(5, 14); }
       }
-      const resting = b.state === 'rest'; const target = resting ? .55 + .5 * Math.sin(t * 1.4 + b.ph) + (Math.sin(t * .7 + b.ph) > .8 ? Math.sin(t * 9) * .25 : 0) : .25 + .95 * Math.sin(t * (15 + b.species) + b.ph) * (.75 + .25 * Math.sin(t * 1.3 + b.ph)); b.r.rotation.z = target; b.l.rotation.z = -target;
+      const resting = b.state === 'rest'; b.fold = (b.fold ?? 0) + ((resting || (b.perch && b.p.distanceTo(b.perch.pos) < .75) ? 1 : 0) - (b.fold ?? 0)) * Math.min(1, dt * 6); /* wings stay above the body while it stands or touches down */ const target = resting ? .8 + .5 * Math.sin(t * 1.4 + b.ph) + (Math.sin(t * .7 + b.ph) > .8 ? Math.abs(Math.sin(t * 9)) * .2 : 0) : .25 + .65 * b.fold + (.95 - .4 * b.fold) * Math.sin(t * (15 + b.species) + b.ph) * (.75 + .25 * Math.sin(t * 1.3 + b.ph)); b.r.rotation.z = target; b.l.rotation.z = -target;
       if (!resting) { const y = Math.atan2(-b.v.x, -b.v.z); let dy = y - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); b.yaw += dy * Math.min(1, dt * 3.5); }
       b.g.position.copy(b.p); if (!resting) b.g.position.y += Math.sin(t * (15 + b.species) + b.ph) * -.035; b.g.rotation.set(resting ? .15 : .38, b.yaw, 0, 'YXZ');
     }

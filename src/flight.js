@@ -8,11 +8,11 @@ const N = 2400, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const at = (a, u) => { const n = a.length, i = Math.floor(u), f = u - i, A = a[((i % n) + n) % n], B = a[(((i + 1) % n) + n) % n]; return A.map((v, k) => v + (B[k] - v) * f); };
 const smooth = (a, w) => { let r = a; for (let p = 0; p < 3; p++) { const n = r.length, d = r[0].length, out = [], sum = Array(d).fill(0); for (let j = -w; j <= w; j++) for (let k = 0; k < d; k++) sum[k] += r[(j + n) % n][k]; for (let i = 0; i < n; i++) { out.push(sum.map((v) => v / (2 * w + 1))); for (let k = 0; k < d; k++) sum[k] += r[(i + w + 1) % n][k] - r[(i - w + n) % n][k]; } r = out; } return r; };
 export class Flight {
-  constructor(pace = 1.9) {
+  constructor(pace = 1.33) {
     const n = WAY.length, raw = []; for (let i = 0; i < n; i++) for (let s = 0; s < 200; s++) { const t = s / 200, [a, b, c, d] = [-1, 0, 1, 2].map((k) => WAY[(i + k + n) % n]); raw.push(b.map((v, k) => .5 * (2 * v + (c[k] - a[k]) * t + (2 * a[k] - 5 * v + 4 * c[k] - d[k]) * t * t + (3 * v - a[k] - 3 * c[k] + d[k]) * t * t * t))); }
     const T = [0]; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; T.push(T[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (pace * Math.sqrt(clamp((5.6 - a[2]) / 3, .4, 1.6)))); } // height traded for speed: it swoops
     this.time = T[raw.length]; const pos = []; for (let i = 0, j = 0; i < N; i++) { const t = i / N * this.time; while (T[j + 1] < t) j++; pos.push(at(raw, j + (t - T[j]) / (T[j + 1] - T[j]))); }
-    this.pos = smooth(pos, 14); const ahead = Math.round(1.55 / this.time * N);
+    this.pos = smooth(pos, 14); const ahead = Math.round(2.21 / this.time * N);
     this.look = smooth(this.pos.map((p, i) => { const q = this.pos[(i + ahead) % N]; return [clamp(q[0], -2.6, 2.6), clamp(q[1] + (q[1] - p[1]) * .5, -7.6, 6.4), Math.max(.2, q[2] - 1.75)]; }), 44);
     const dir = this.pos.map((p, i) => { const l = this.look[i]; return Math.atan2(l[0] - p[0], l[1] - p[1]); }), rate = N / this.time;
     this.roll = smooth(dir.map((d, i) => { let e = dir[(i + 1) % N] - d; e = Math.atan2(Math.sin(e), Math.cos(e)); return [clamp(e * rate * .30, -.30, .30)]; }), 40); // lean into the turn

@@ -111,23 +111,38 @@ def wires(P, end_ring=True):
     if end_ring:
         an = np.linspace(0, 2 * np.pi, 33)[:, None]
         for z, r2 in ((.02, .33), (.22, .35)): tube(S['brass'], P[-1] + np.array([0, 0, z]) + r2 * np.concatenate([np.cos(an), np.sin(an), 0 * an], 1), .024, 6, g)
-def support(p, off, mat='bamboo', r=.065):
-    x, y = p[0] + off[0], p[1] + off[1]; z0 = gh(x, y) - .05
-    if in_poly(np.array(x), np.array(y), PLAY): return
-    if mat == 'bamboo':
-        z = np.linspace(z0, p[2] + .12, 9); tube(S['bamboo'], np.stack([np.full(9, x), np.full(9, y), z], 1), r * (1 + .12 * (np.arange(9) % 3 == 1)), 10, (.95, .92, .75), uvs=.3); tube(S['bamboo'], [(x, y, p[2] - .02), (p[0] - off[0], p[1] - off[1], p[2] - .02)], .04, 8, (.8, .75, .55))
-    else: tube(S['brass'], [(x, y, z0), (x, y, p[2] - .02), (p[0], p[1], p[2] - .03)], .026, 6, lhex('#b8903e'))
+def clear(x, y, top, own, i0, gap=.52): # would a post here run into any ramp, wireform or wall?
+    if in_poly(np.array(x), np.array(y), PLAY) or abs(x) > 4.95: return False
+    for k, Q in RAILS.items():
+        for i in range(0, len(Q), 2):
+            if k == own and abs(i - i0) < 14: continue
+            if np.hypot(Q[i][0] - x, Q[i][1] - y) < gap and Q[i][2] - .15 < top: return False
+    return True
+def trestle(P, i, own): # two posts and a crossbar that sits just under the bamboo, never inside it
+    T, Sd, U = frames(P); c = P[i] + U[i] * .35; t = T[i]; fl = math.hypot(t[0], t[1]); n = np.array([t[1], -t[0]]) / fl
+    zb = c[2] - (.40 + .022 + .04 + .012) / fl; ends = []
+    for sg in (-1, 1):
+        x, y = c[:2] + n * sg * .5
+        if not clear(x, y, zb + .07, own, i): continue
+        z0 = gh(x, y) - .05
+        if zb - z0 < .22: continue
+        z = np.linspace(z0, zb + .07, 9); tube(S['bamboo'], np.stack([np.full(9, x), np.full(9, y), z], 1), .065 * (1 + .12 * (np.arange(9) % 3 == 1)), 10, (.95, .92, .75), uvs=.3); ends.append(sg)
+    if not ends: return
+    a, b_ = (-.6 if -1 in ends else -.12), (.6 if 1 in ends else .12); tube(S['bamboo'], [(*(c[:2] + n * a), zb), (*(c[:2] + n * b_), zb)], .04, 8, (.8, .75, .55))
+def hanger(P, i, own, sg): # slim brass post beside a wireform, with an arm welded to its underside
+    T, Sd, U = frames(P); t = T[i]; n = np.array([t[1], -t[0]]) / math.hypot(t[0], t[1]); z = P[i][2] - .075
+    for s_ in (sg, -sg):
+        x, y = P[i][:2] + n * s_ * .42
+        if clear(x, y, z, own, i, .47): tube(S['brass'], [(x, y, gh(x, y) - .05), (x, y, z), (P[i][0], P[i][1], z)], .026, 6, lhex('#b8903e')); return
 for k in ('left', 'right'):
     r_ = L['rails'][k]; P = RAILS[k]; cut = r_['split'] * 14; B = P[:cut + 1].copy(); chute(B); wires(P[cut - 2:])
     t = (P[2] - P[0]); t /= np.linalg.norm(t); ang = math.atan2(t[1], t[0]) - math.pi / 2
     bbox(S['steel'], (.86, .62, .02), P[0] + np.array([0, 0, .012]) + t * .12, rot(math.atan2(t[2], 1) * .5, 0, 0) @ rot(0, 0, 0) if False else rot(0, 0, ang), .006, lhex('#b9b4a8'))
     for sx in (-.3, .3): lathe(S['brass'], [(0, .05), (.035, .045), (.04, .02)], P[0] + rot(0, 0, ang) @ np.array([sx, -.08, 0]), 10, lhex('#c9a24e'))
-    for i in range(24, cut, 16):
-        T_ = P[i + 1] - P[i]; s_n = np.array([T_[1], -T_[0]]); s_n /= np.linalg.norm(s_n); support(P[i], s_n * .5); support(P[i], -s_n * .5)
-    for i in range(cut + 20, len(P) - 30, 24):
-        T_ = P[i + 1] - P[i]; s_n = np.array([T_[1], -T_[0]]); s_n /= np.linalg.norm(s_n); support(P[i], s_n * (.42 if i % 48 else -.42), 'brass')
-P = RAILS['shooter']; chute(P[8:]); 
-for i in range(26, len(P) - 4, 13): T_ = P[i + 1] - P[i]; s_n = np.array([T_[1], -T_[0]]); s_n /= np.linalg.norm(s_n); support(P[i], -s_n * .5); support(P[i], s_n * .42)
+    for i in range(24, cut, 16): trestle(P, i, k)
+    for i in range(cut + 20, len(P) - 30, 24): hanger(P, i, k, 1 if i % 48 else -1)
+P = RAILS['shooter']; chute(P[8:])
+for i in range(26, len(P) - 4, 13): trestle(P, i, 'shooter')
 tick('rails')
 
 # ================= torii, bridges, lanterns =================
@@ -314,9 +329,10 @@ for i in range(46): # blossoms scattered on moss
 tick('plants')
 # lotus: one node each with an "open" shape key
 Vc, Fc, Cc = lotus_geo(0.); Vo, _, _ = lotus_geo(1.)
-lot = [(-3.45, -1.55, 1.25), (1.15, -3.15, 1.), (4.2, -2.75, .95), (-4.5, -2.75, .8), (-1.55, -5.3, .75), (3.75, .55, .85), (.95, 1.35, .75), (-1.75, 1.2, .6)]
+FUZZ = .10  # moss pile height in the game: flowers and pads sit on top of it
+lot = [(-3.65, -1.95, .8), (1.15, -3.15, 1.), (3.8, -.75, .95), (-4.7, -2.65, .75), (-1.55, -5.3, .75), (3.75, .55, .85), (.95, 1.35, .75), (-1.75, 1.2, .6)]
 for i, (x, y, s) in enumerate(lot):
-    g = MB(); g.add(Vc, Fc, None, Cc, .1); o = g.build(f'lotus_{i}', 'petal', dyn); o.shape_key_add(name='Basis'); k = o.shape_key_add(name='open'); co = np.zeros(len(o.data.vertices) * 3, np.float32); k.data.foreach_set('co', Vo.astype(np.float32).ravel()); z = max(gh(x, y), .02); o.location = (x, y, z + .03); o.scale = (s,) * 3; o.rotation_euler = (0, 0, i * 1.3)
+    g = MB(); g.add(Vc, Fc, None, Cc, .1); o = g.build(f'lotus_{i}', 'petal', dyn); o.shape_key_add(name='Basis'); k = o.shape_key_add(name='open'); co = np.zeros(len(o.data.vertices) * 3, np.float32); k.data.foreach_set('co', Vo.astype(np.float32).ravel()); rg = [(0, 0)] + [(math.cos(t) * r * s, math.sin(t) * r * s) for r in (.2, .38) for t in np.arange(0, 6.2, .5)]; z = max(max(gh(x + a, y + c) + (0 if in_poly(np.array(x + a), np.array(y + c), PLAY) else FUZZ) for a, c in rg), .02) if not in_poly(np.array(x), np.array(y), PLAY) else max(gh(x, y), .02); o.location = (x, y, z + .03); o.scale = (s,) * 3; o.rotation_euler = (0, 0, i * 1.3)
     for q in range(3 if s > .7 else 2): # lily pads
         a = q * 2.1 + i; pr = .15 * s + .05; c_ = np.array([x + math.cos(a) * .27 * s, y + math.sin(a) * .27 * s, z + .025 + q * .008]); an = np.linspace(.25, 6.03, 22); V = np.vstack([[c_], np.c_[c_[0] + pr * np.cos(an + a), c_[1] + pr * np.sin(an + a), np.full(22, c_[2] + .012)]]); Lf.add(V, [(0, j, j + 1) for j in range(1, 22)], None, lhex('#4d7a35') * R.uniform(.8, 1.2), .03, smooth=False)
 

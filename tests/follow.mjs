@@ -1,7 +1,7 @@
 // node tests/follow.mjs – plays bot balls and checks the follow camera is smooth and keeps the ball and flippers framed.
-import assert from 'node:assert/strict'; import { Table } from '../src/physics.js'; import { Follow } from '../src/follow.js';
+import assert from 'node:assert/strict'; import { Table } from '../src/physics.js'; import { Follow, PITCH } from '../src/follow.js';
 let seed = 5; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const P = .87, TH = Math.tan(45 * Math.PI / 360);
+const P = PITCH, TH = Math.tan(45 * Math.PI / 360);
 const ndc = (F, a, x, y, h) => { const px = x - F.x * .86, py = h - (F.h + Math.sin(P) * F.d), pz = -y - (-F.y + Math.cos(P) * F.d); const fx = F.x * .14, fy = -Math.sin(P) * F.d, fz = -Math.cos(P) * F.d, l = Math.hypot(fx, fy, fz), f = [fx / l, fy / l, fz / l], rl = Math.hypot(f[2], f[0]), r = [-f[2] / rl, 0, f[0] / rl], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; const z = px * f[0] + py * f[1] + pz * f[2]; return [(px * r[0] + pz * r[2]) / (z * TH * a), (px * u[0] + py * u[1] + pz * u[2]) / (z * TH)]; };
 for (const a of [1.78, .46]) { let n = 0, off = 0, worst = 0, flipN = 0, flipOut = 0, maxStep = 0, jerk = 0, ls = 0;
   for (let g = 0; g < 25; g++) { const t = new Table(), F = new Follow(); t.addBall(); for (let i = 0; i < 90; i++) F.update(t.balls, 1 / 60, a, true); t.launch(19 + Math.random() * 7); let ly = F.y, hold = 0;

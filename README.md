@@ -10,13 +10,19 @@ A 3D pinball table set in a living zen garden. Every model, texture and lightmap
     npm start        # build and serve on port 5178 to this computer and the whole LAN
     npm run dev      # live-reload development on http://localhost:5179, this computer only
     npm test         # physics shot map + bot playing full games
-    npm run assets   # rebuild every Blender asset (about 3 min; ART=1 also re-renders backglass and riverbed)
+    npm run assets   # rebuild every Blender asset (about 3 min; ART=1 also re-renders backglass, riverbed and skybox)
 
 ## Playing from other devices
 `npm start` prints a Network address to open on any device on the same network. If ufw is on, allow it once: `sudo ufw allow from 192.168.0.0/24 to any port 5178 proto tcp` (use your own subnet).
 
 ## Controls
-Z / ← left flipper, / or → right flipper, hold and release Space to launch, X / ↑ nudge, C changes the view (table, follow the ball up close, high, low), P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
+Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ nudge, C changes the view (table, follow the ball up close, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
+
+## Speed
+Pick one on the title or pause screen, or press S while playing. Everything on the table slows down together (ball, flippers, launch and timers), so shots behave exactly the same, with more time to see them. Pulling back the plunger and the garden itself (water, butterflies, petals) keep their normal pace.
+- Drifting Petal (gentle): half speed
+- Winding Stream (the default): about three-quarter speed
+- Waterfall (quick): full speed
 
 ## How to play
 - Everything you hit adds Harmony. At 100 the light moves on: Dawn, Noon, Dusk, Night.
@@ -28,8 +34,11 @@ Z / ← left flipper, / or → right flipper, hold and release Space to launch, 
 
 ## Layout
 - `src/layout.json` is the single source for the table shape. Blender and the physics both read it, so rerun `npm run assets` after changing it.
-- `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
+- `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art), skybox.py (the lake garden all around, as separate daylight and lantern-light panoramas). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
 - `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js, main.js.
+
+## Developer camera
+Add `?debug` to the address (or use `npm run dev`) and press F to fly freely. Click to look with the mouse, WASD to move, E/Q up/down, Shift fast, Alt slow, wheel sets the speed, P freezes the scene, F or Esc exits.
 
 ## Licence
 [MIT](LICENSE): use, change and share it, keeping the copyright notice. The bundled fonts, Yuji Boku and Shippori Mincho, are under the SIL Open Font License 1.1.

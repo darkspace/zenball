@@ -11,7 +11,7 @@ const loader = new THREE.TextureLoader();
 export const tex = {};
 const BASE = import.meta.env.BASE_URL + 'assets/';
 export function loadTextures(onStep) {
-  const list = { rock_c: 1, rock_n: 0, moss_c: 1, moss_n: 0, fuzz: 0, bamboo_c: 1, bamboo_n: 0, walnut_c: 1, walnut_n: 0, cypress_c: 1, cypress_n: 0, water_n: 0, caustic: 0, foam: 0, butterflies: 1, playfield_c: 1, playfield_n: 0, playfield_l: 0, playfield_m: 0, riverbed: 1, backglass: 1, mural: 1 };
+  const list = { rock_c: 1, rock_n: 0, moss_c: 1, moss_n: 0, fuzz: 0, bamboo_c: 1, bamboo_n: 0, walnut_c: 1, walnut_n: 0, cypress_c: 1, cypress_n: 0, water_n: 0, caustic: 0, foam: 0, butterflies: 1, playfield_c: 1, playfield_n: 0, playfield_l: 0, playfield_m: 0, riverbed: 1, backglass: 1, mural: 1, sky_day: 1, sky_glow: 1 };
   return Promise.all(Object.entries(list).map(async ([k, srgb]) => {
     const t = await loader.loadAsync(`${BASE}${k}.webp`); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
     if (!/playfield|riverbed|backglass|mural|butter/.test(k)) t.wrapS = t.wrapT = THREE.RepeatWrapping;

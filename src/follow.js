@@ -3,14 +3,15 @@ const damp = (s, k, goal, time, dt) => { // critically damped spring: no oversho
   const w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), d = s[k] - goal, v = s.v[k] || 0, t = (v + w * d) * dt; s.v[k] = (v - w * t) * e; s[k] = goal + (d + t) * e;
 };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const PITCH = .72; // camera angle above the table, radians (about 41 degrees)
 export class Follow {
-  constructor() { this.x = 0; this.y = -5; this.h = 0; this.d = 12; this.lead = 0; this.v = {}; this.id = 0; this.loose = 1; this.blend = 0; }
+  constructor() { this.x = 0; this.y = -5; this.h = 0; this.d = 12; this.lead = 0; this.v = {}; this.id = 0; this.loose = 1; }
   pick(balls) { // stay on one ball; in multiball switch only when another is clearly closer to the flippers
     const live = balls.filter((b) => b.mode !== 'held'), pool = live.length ? live : balls; const cur = pool.find((b) => b.id === this.id); let low = null; for (const b of pool) if (!low || b.y < low.y) low = b;
     return cur && low.y > cur.y - 2.2 ? cur : low;
   }
   update(balls, dt, aspect, on) {
-    const goal = on ? 1 : 0; this.blend += clamp(goal - this.blend, -dt / .9, dt / .9); if (!this.blend) { this.loose = 1; }
+    if (!on) this.loose = 1;
     const b = this.pick(balls); if ((b?.id || 0) !== this.id) { this.id = b?.id || 0; this.loose = 1; } this.loose = Math.max(0, this.loose - dt / .9);
     const vx = b ? b.vx : 0, vy = b ? b.vy : 0, sp = Math.hypot(vx, vy); damp(this, 'lead', clamp(vy * .11, -2.3, 1.5), .30, dt); // look ahead, further when it falls toward the flippers
     const wide = Math.max(1, 1.02 / aspect), tall = Math.min((wide - 1) * 2.4, 2.3); // on a phone, show more table instead of the cabinet front

@@ -179,6 +179,9 @@ def rock(mb, pos, size, seed, k=3, squash=.7, rough=.22, facet=.5, tint=None, mo
     p = p * (1 + rough * noise3(v, 1.1, 3, seed)[:, None])
     s = np.asarray(size) * np.ones(3) * np.array([1, r.uniform(.72, 1), squash]); p = p * s
     p = p @ rot(0, 0, r.uniform(0, 6.28) if rz is None else rz).T
+    w = p + np.asarray(pos, float); ax = _RP + np.array([0, 0, .33]) # carve room around the ramps and wireforms
+    if np.min(np.linalg.norm(ax - np.asarray(pos, float), axis=1)) < np.max(np.asarray(size)) * 1.4 + .5:
+        d = w[:, None] - ax[None]; q_ = np.linalg.norm(d, axis=2); i_ = q_.argmin(1); m_ = q_[np.arange(len(w)), i_]; o_ = d[np.arange(len(w)), i_]; p = p + o_ * (np.maximum(.47 - m_, 0) / (m_ + 1e-6))[:, None]
     n = v[:, 2]
     if tint is None: tint = lin(hexc('#8a867c') * r.uniform(.78, 1.12) + r.normal(0, .012, 3))
     c = np.broadcast_to(tint, (len(p), 3)) * (1 + .22 * noise3(v, 2.2, 2, seed + 5)[:, None])
@@ -208,7 +211,9 @@ def tube(mb, pts, rad, seg=8, c=(1, 1, 1), cap=True, uvs=1., sway=0):
             mb.add(vv, ff, np.zeros((len(vv), 2)), cc, sw[e * w], smooth=False)
 def lathe(mb, prof, pos=(0, 0, 0), seg=24, c=(1, 1, 1), sides=None, rz=0, R=None, flat=False):
     """prof: list of (r,h). sides => polygonal cross-section"""
-    seg = sides or seg; prof = np.array(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1) + rz
+    seg = sides or seg; prof = np.array(prof, float);
+    if np.sum(((prof[1:, 0] + prof[:-1, 0]) / 2) ** 2 * np.diff(prof[:, 1])) < 0: prof = prof[::-1] # drawn top-down: reverse so faces point outward
+    a = np.linspace(0, 2 * np.pi, seg + 1) + rz
     v = np.stack([prof[:, 0, None] * np.cos(a), prof[:, 0, None] * np.sin(a), np.broadcast_to(prof[:, 1, None], (len(prof), seg + 1))], -1).reshape(-1, 3)
     w = seg + 1; i, j = np.meshgrid(np.arange(len(prof) - 1), np.arange(seg), indexing='ij'); b = (i * w + j).ravel(); f = np.stack([b, b + 1, b + w + 1, b + w], 1)
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(prof, axis=0).T))])

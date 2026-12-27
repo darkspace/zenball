@@ -13,3 +13,9 @@ for (let n = 0; n < N; n++) {
   if (!over) capped++; scores.push(g.score); times.push(tm);
 }
 scores.sort((a, b) => a - b); times.sort((a, b) => a - b); console.log({ games: N, capped, medianScore: scores[N >> 1], best: scores.at(-1), medianMinutes: +(times[N >> 1] / 60).toFixed(1), longest: +(times.at(-1) / 60).toFixed(1) }); console.log(seen);
+// a flipper held while a ball drains must drop, for every ball and at game over, and work again in the next game
+for (const release of [false, true]) {
+  let over = false; const t = new Table(), g = new Game(t, (k) => { if (k === 'over') over = true; }); const run = () => { t.update(1 / 60); for (const e of t.drainEvents()) g.on(e); g.update(1 / 60); g.tick(1 / 60); }, rest = () => t.flippers.every((f) => !f.on && f.a === f.a0); g.start(); let ends = 0;
+  for (let i = 0; i < 60 * 900 && !over; i++) { const was = g.state; if (g.state === 'play') { g.flip('L', true); g.flip('R', true); if (t.inLane()) t.launch(22); } else if (release) { g.flip('L', false); g.flip('R', false); } run(); if (was === 'play' && g.state === 'bonus') { ends++; for (let k = 0; k < 60; k++) run(); assert(rest(), 'flipper stuck up after the ball drained'); } }
+  assert(over && ends >= 3, 'held-flipper game did not finish'); assert(rest(), 'flipper stuck up at game over'); g.start(); g.flip('L', true); for (let k = 0; k < 20; k++) run(); assert(t.flippers.find((f) => f.id === 'L').on, 'flipper dead in the next game'); g.flip('L', false); for (let k = 0; k < 20; k++) run(); assert(rest());
+} console.log('held flippers drop: ok');
