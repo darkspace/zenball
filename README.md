@@ -16,7 +16,7 @@ A 3D pinball table set in a living zen garden. Every model, texture and lightmap
 `npm start` prints a Network address to open on any device on the same network. If ufw is on, allow it once: `sudo ufw allow from 192.168.0.0/24 to any port 5178 proto tcp` (use your own subnet).
 
 ## Controls
-Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ nudge, C changes the view (table, follow the ball up close, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
+Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ nudge (up to 4 times in 2.5 seconds), C changes the view (table, follow the ball up close, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
 
 ## Speed
 Pick one on the title or pause screen, or press S while playing. Everything on the table slows down together (ball, flippers, launch and timers), so shots behave exactly the same, with more time to see them. Pulling back the plunger and the garden itself (water, butterflies, petals) keep their normal pace.

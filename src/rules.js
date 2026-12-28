@@ -5,17 +5,17 @@ export class Game {
   constructor(table, say) { this.t = table; this.say = say; this.high = +(globalThis.localStorage?.getItem('zenball.high') || 0); this.state = 'attract'; this.timers = []; this.clear(); }
   clear() {
     this.score = 0; this.ball = 1; this.bonusX = 1; this.harmony = 0; this.hour = 0; this.cycle = 0; this.tiles = { L: [0, 0, 0, 0], R: [0, 0, 0] }; this.lanes = { outL: 0, inL: 0, inR: 0, outR: 0 }; this.flock = 3; this.blooms = 0; this.lanternHits = 0;
-    this.save = 0; this.lock = false; this.multi = false; this.combo = 0; this.comboT = 0; this.lastRamp = null; this.skill = 0; this.extra = 0; this.gotExtra = false; this.pending = 0; this.nudges = 0; this.tilt = false; this.tally = null; this.ballT = 0; this.timers.length = 0; this.pools = 0;
+    this.save = 0; this.lock = false; this.multi = false; this.combo = 0; this.comboT = 0; this.lastRamp = null; this.skill = 0; this.extra = 0; this.gotExtra = false; this.pending = 0; this.tally = null; this.ballT = 0; this.timers.length = 0; this.pools = 0; this.nudges = []; /* seconds until each recent nudge is forgotten */
   }
   after(s, fn) { this.timers.push({ s, fn }); }
   start() { this.clear(); this.t.balls.length = 0; this.state = 'play'; this.serve(); this.say('start', {}); }
-  serve() { this.t.addBall('shooter'); this.t.arm('L'); this.t.arm('R'); this.save = 0; this.fresh = true; this.tilt = false; this.nudges = 0; this.ballT = 0; this.combo = 0; this.say('serve', { ball: this.ball }); }
-  add(n) { if (this.state !== 'play' || this.tilt) return 0; const v = Math.round(n * (this.multi ? 2 : 1)); this.score += v; if (!this.gotExtra && this.score >= 400000) { this.gotExtra = true; this.extra++; this.say('msg', { big: 'Extra ball', small: 'The garden thanks you', tone: 'good' }); } return v; }
-  harm(n) { if (this.state !== 'play' || this.tilt) return; this.harmony += n; if (this.harmony >= 100) { this.harmony -= 100; this.hour = (this.hour + 1) % 4; if (!this.hour) this.cycle++; this.blooms = Math.min(8, this.blooms + 1); const v = this.add(25000 * (1 + this.cycle)); this.say('hour', { hour: this.hour }); this.say('msg', { big: HOURS[this.hour], small: `The light changes  +${fmt(v)}`, tone: 'hour' }); } }
-  nudge(dx, dy) { if (this.state !== 'play' || this.tilt) return; this.t.nudge(dx, dy); this.nudges += 1; if (this.nudges > 4.2) { this.tilt = true; this.t.arm('L', false); this.t.arm('R', false); this.t.setFlipper('L', false); this.t.setFlipper('R', false); this.say('msg', { big: 'Tilt', small: 'Be gentle with the garden', tone: 'bad' }); } }
-  flip(id, on) { if (on && (this.state !== 'play' || this.tilt)) return; /* a release always counts */ this.t.setFlipper(id, on); if (on) { const k = ['outL', 'inL', 'inR', 'outR'], v = k.map((q) => this.lanes[q]); id === 'L' ? v.push(v.shift()) : v.unshift(v.pop()); k.forEach((q, i) => (this.lanes[q] = v[i])); } }
+  serve() { this.t.addBall('shooter'); this.t.arm('L'); this.t.arm('R'); this.save = 0; this.fresh = true; this.ballT = 0; this.combo = 0; this.say('serve', { ball: this.ball }); }
+  add(n) { if (this.state !== 'play') return 0; const v = Math.round(n * (this.multi ? 2 : 1)); this.score += v; if (!this.gotExtra && this.score >= 400000) { this.gotExtra = true; this.extra++; this.say('msg', { big: 'Extra ball', small: 'The garden thanks you', tone: 'good' }); } return v; }
+  harm(n) { if (this.state !== 'play') return; this.harmony += n; if (this.harmony >= 100) { this.harmony -= 100; this.hour = (this.hour + 1) % 4; if (!this.hour) this.cycle++; this.blooms = Math.min(8, this.blooms + 1); const v = this.add(25000 * (1 + this.cycle)); this.say('hour', { hour: this.hour }); this.say('msg', { big: HOURS[this.hour], small: `The light changes  +${fmt(v)}`, tone: 'hour' }); } }
+  nudge(dx, dy) { if (this.state !== 'play' || this.nudges.length >= 4) return false; this.nudges.push(2.5); this.t.nudge(dx, dy); return true; } // at most 4 in any 2.5 real seconds; more do nothing, with no penalty
+  flip(id, on) { if (on && this.state !== 'play') return; /* a release always counts */ this.t.setFlipper(id, on); if (on) { const k = ['outL', 'inL', 'inR', 'outR'], v = k.map((q) => this.lanes[q]); id === 'L' ? v.push(v.shift()) : v.unshift(v.pop()); k.forEach((q, i) => (this.lanes[q] = v[i])); } }
   update(dt) {
-    if (this.state !== 'play') return; this.nudges = Math.max(0, this.nudges - dt * .7); if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0; if (this.save > 0) this.save -= dt; if (this.skill > 0) this.skill -= dt; this.ballT += dt;
+    if (this.state !== 'play') return; if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0; if (this.save > 0) this.save -= dt; if (this.skill > 0) this.skill -= dt; this.ballT += dt;
     for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].s -= dt) <= 0) this.timers.splice(i, 1)[0].fn();
     if (this.pending > 0 && !this.t.balls.some((b) => b.mode === 'rail' && b.rail.name === 'shooter')) { this.pending--; this.t.addBall('shooter'); this.after(.5, () => this.t.launch(19.5 + Math.random() * 3)); }
   }
@@ -39,11 +39,12 @@ export class Game {
   }
   leavePool(b, d) { this.after(d, () => { if (this.t.balls.includes(b)) this.t.release(b, (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .6), -6.5); }); } // never straight down the middle, where no flipper could reach it
   drained() {
-    const left = this.t.balls.length + this.pending; if (this.save > 0 && !this.tilt) { this.leavePool(this.t.rise(), 1.5); this.say('saved', {}); if (!this.multi) this.say('msg', { big: 'Returned', small: 'The stream gives the ball back', tone: 'good' }); return; }
+    const left = this.t.balls.length + this.pending; if (this.save > 0) { this.leavePool(this.t.rise(), 1.5); this.say('saved', {}); if (!this.multi) this.say('msg', { big: 'Returned', small: 'The stream gives the ball back', tone: 'good' }); return; }
     if (left >= 2) return; if (left === 1) { if (this.multi) { this.multi = false; this.say('multiEnd', {}); } return; }
-    this.multi = false; this.state = 'bonus'; this.t.setFlipper('L', false); this.t.setFlipper('R', false); /* drop now: physics stops when the game ends */ const flock = this.flock * 1000, blooms = this.blooms * 2500, x = this.bonusX, total = this.tilt ? 0 : (flock + blooms) * x; this.say('ballEnd', { flock: this.flock, blooms: this.blooms, x, total }); this.score += total; this.wait = 3.2;
+    this.multi = false; this.state = 'bonus'; this.t.setFlipper('L', false); this.t.setFlipper('R', false); /* drop now: physics stops when the game ends */ const flock = this.flock * 1000, blooms = this.blooms * 2500, x = this.bonusX, total = (flock + blooms) * x; this.say('ballEnd', { flock: this.flock, blooms: this.blooms, x, total }); this.score += total; this.wait = 3.2;
   }
   tick(dt) { // runs outside play as well
+    this.nudges = this.nudges.map((s) => s - dt).filter((s) => s > 1e-6);
     if (this.state === 'bonus' && (this.wait -= dt) <= 0) { this.state = 'play'; this.bonusX = 1; this.lock = this.lock || false; if (this.extra > 0) { this.extra--; this.serve(); } else if (this.ball < 3) { this.ball++; this.serve(); } else { this.state = 'over'; const best = this.score > this.high; if (best) { this.high = this.score; globalThis.localStorage?.setItem('zenball.high', this.high); } this.say('over', { score: this.score, best }); } }
   }
 }
