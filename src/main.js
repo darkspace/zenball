@@ -33,7 +33,7 @@ async function boot() {
   let n = 0; const total = 26, step = (t) => { n++; $('bar').style.width = Math.min(100, n / total * 100) + '%'; if (t) $('loadText').textContent = t; };
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const [glb] = await Promise.all([gl.loadAsync(import.meta.env.BASE_URL + 'assets/garden.glb').then((g) => (step('Filling the stream'), g)), loadTextures(() => step()), document.fonts.load('60px "Yuji Boku"', 'Zenball').then(() => step())]);
-  build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
+  build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; sound.start(); /* music on the title screen: at once where the browser allows it, otherwise from the first click or key */ if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
 }
 function build(root) {
   const SH = LITE ? 3 : 5; M = makeMaterials(SH); envMap(); skybox();
@@ -246,7 +246,9 @@ const pads = new Pads((k, on) => { // a controller does just what the keys do
   if (k === 'L' || k === 'R') game.flip(k, on); if (k === 'go' && !on) charge(false);
 });
 addEventListener('gamepaddisconnected', () => { pads.read([]); if (document.body.classList.contains('pad') && !paused) pause(); }); // a flat battery should not cost a ball
-for (const n of ['keydown', 'pointerdown']) addEventListener(n, () => { document.body.classList.remove('pad'); if (!paused && sound.c?.state === 'suspended') sound.c.resume(); }, true); // some browsers hold the sound back until a key or click
+const wake = () => { if (!paused && !document.hidden && sound.c?.state === 'suspended') sound.c.resume(); }; // browsers hold the sound back until a key or click
+for (const n of ['keydown', 'pointerdown']) addEventListener(n, () => { document.body.classList.remove('pad'); wake(); }, true); addEventListener('pointerup', wake, true); // a finger or VR pointer counts only once lifted
+document.addEventListener('visibilitychange', () => { if (vr.on) return; if (document.hidden) sound.pause(true); else wake(); }); // no music from a tab nobody is looking at
 function bump(s) { if (game.state !== 'play') return; if (!game.nudge(s || (Math.random() - .5) * 3, 3.2)) return; shake = .12; sound.at(SPOT.front).wood(.5, 110); }
 addEventListener('blur', () => { down.clear(); game?.flip('L', false); game?.flip('R', false); if (charging) { charging = false; } if (ready && game.state === 'play' && !paused && !q.has('play') && !vr.on) pause(); });
 const touch = new Map(); const cv = $('view'); cv.addEventListener('pointerdown', (e) => { if (!ready || paused || (e.pointerType === 'mouse' && e.button)) return; cv.setPointerCapture(e.pointerId); if (table.inLane()) { charge(true); touch.set(e.pointerId, { k: 'c' }); return; } const id = e.clientX < innerWidth / 2 ? 'L' : 'R'; touch.set(e.pointerId, { k: id, y: e.clientY }); game.flip(id, true); }); cv.addEventListener('pointermove', (e) => { const t = touch.get(e.pointerId); if (t?.y && t.y - e.clientY > 90) { t.y = 0; bump(0); } });

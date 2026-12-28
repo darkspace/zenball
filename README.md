@@ -12,6 +12,8 @@ A 3D pinball table set in a living zen garden. Every model, texture and lightmap
     npm test         # physics shot map + bot playing full games
     npm run assets   # rebuild every Blender asset (about 3 min; ART=1 also re-renders backglass, riverbed and skybox)
 
+The small version number at the bottom left is 1.(number of commits), so it goes up by itself. A + after it means the build has changes that are not committed yet.
+
 ## Playing from other devices
 `npm start` prints a Network address to open on any device on the same network. If ufw is on, allow it once: `sudo ufw allow from 192.168.0.0/24 to any port 5178 proto tcp` (use your own subnet).
 
