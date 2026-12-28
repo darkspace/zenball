@@ -70,6 +70,7 @@ export function makeFalls(mesh) {
       void main(){ float sp = mix(.35,1.25,vS); vec2 u = vec2(vUv.x*1.15, vUv.y*.34); float a = texture2D(tFoam, u*vec2(1.3,.8)-vec2(0.,uTime*sp*.36)).r; float b = texture2D(tFoam, u*vec2(2.6,1.1)+vec2(.37,-uTime*sp*.55)).r; float c = texture2D(tFoam, u*vec2(.8,.45)+vec2(.1,-uTime*sp*.24)).g; float bub = texture2D(tFoam, vec2(vUv.x*1.5,vUv.y*.6)-vec2(0.,uTime*.12)).b;
         float st = a*.5+b*.45+c*.35; float f = mix(smoothstep(.45,.95,bub)*.35+.08, smoothstep(.28,1.0,st), vS); vec3 lt = uSky*1.15 + uKey*.42 + uGlow*.22; vec3 deep = vec3(.13,.25,.25); vec3 col = mix(deep, vec3(.90,.96,.96), f)*lt;
         float e = smoothstep(0.,.09,vUv.x+.05*(c-.5))*smoothstep(1.,.91,vUv.x+.05*(c-.5)); float al = mix(.72, .30+.68*f, vS)*e; gl_FragColor = vec4(col, al);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
   mesh.material = m; mesh.renderOrder = 3; return m;

@@ -18,6 +18,11 @@ A 3D pinball table set in a living zen garden. Every model, texture and lightmap
 ## Controls
 Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ nudge (up to 4 times in 2.5 seconds), C changes the view (table, follow the ball up close, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
 
+With a game controller, press any button to wake it: shoulder buttons or triggers for the flippers, hold and release A (Cross) to launch, d-pad up to nudge, Y (Triangle) for the view, X (Square) for the speed, Start (Options) to pause. A also starts the game. Some browsers only allow controllers on https pages or localhost, so one may not work through the Network address.
+
+## VR (a trial)
+In a browser that supports WebXR, with a headset ready, the title and pause screens show an Enter VR button. It needs an https page or localhost, and two hand controllers. The table is the size of a real one and sets its height from your head, standing or sitting. Triggers work the flippers, hold and release A to launch, stick up nudges, X changes the speed, B pauses. Hold a grip to drag the table to where you want it; Y brings it back in front of you. This is the full-detail garden, so a standalone headset may not run it smoothly, and the score is shown on the backglass but messages are not.
+
 ## Speed
 Pick one on the title or pause screen, or press S while playing. Everything on the table slows down together (ball, flippers, launch and timers), so shots behave exactly the same, with more time to see them. Pulling back the plunger and the garden itself (water, butterflies, petals) keep their normal pace.
 - Drifting Petal (gentle): half speed
