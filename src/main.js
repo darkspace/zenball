@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'; import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'; import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { U, tex, loadTextures, makeMaterials, lit } from './materials.js'; import { makeWater, makeFalls } from './water.js'; import { Butterflies, Heights, makePetals, makeFireflies, makeMist, softTex } from './creatures.js';
-import { Table, LAYOUT as L } from './physics.js'; import { Game, HOURS } from './rules.js'; import { Sound } from './audio.js'; import { Life } from './life.js'; import { Follow, PITCH } from './follow.js'; import { Flight } from './flight.js'; import { Pads } from './gamepad.js'; import { VR } from './vr.js';
+import { Table, LAYOUT as L } from './physics.js'; import { Game, HOURS } from './rules.js'; import { Sound } from './audio.js'; import { Life } from './life.js'; import { Follow, PITCH } from './follow.js'; import { Flight } from './flight.js'; import { Pads } from './gamepad.js'; import { VR } from './vr.js'; import { LITE } from './lite.js';
 
 const $ = (id) => document.getElementById(id), V = THREE.Vector3, C = (r, g, b) => new THREE.Color(r, g, b), at = (x, y, h = 0) => new V(x, h, -y);
 const q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,7 +36,7 @@ async function boot() {
   build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
 }
 function build(root) {
-  const SH = 5; M = makeMaterials(SH); envMap(); skybox();
+  const SH = LITE ? 3 : 5; M = makeMaterials(SH); envMap(); skybox();
   // the glTF optimiser merges look-alike materials, so shading is chosen by object name
   const matOf = (n) => { const m = n.match(/^static_(\w+)/); if (m) return m[1]; return { playfield: 'playfield', flipper_top: 'bamboo', flipper_cap: 'brass', flipper: 'black', lantern: 'granite', tile: 'tile', wheel: 'cypress', shishi: 'bamboo', kicker: 'bamboo', lotus: 'petal', plunger: 'steel', spring: 'steel' }[Object.keys({ playfield: 1, flipper_top: 1, flipper_cap: 1, flipper: 1, lantern: 1, tile: 1, wheel: 1, shishi: 1, kicker: 1, lotus: 1, plunger: 1, spring: 1 }).find((k) => n.startsWith(k))]; };
   const meshes = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) meshes.push(o); G[o.name] = o; });
@@ -45,7 +45,7 @@ function build(root) {
     o.material = M[matOf(o.name)] || o.material; o.receiveShadow = true; o.castShadow = !/^(playfield|static_moss|waterfall|mural|backglass|flipper|plunger|spring|lotus|static_brass_x)/.test(o.name) && !/glow/.test(o.name); if (!/^(flipper|plunger|spring|wheel|shishi|kicker|tile|lantern|lotus)/.test(o.name)) { o.matrixAutoUpdate = false; }
   }
   scene.add(root);
-  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = true; scene.add(sh);
+  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = true; scene.add(sh); fx.moss = sh;
   water = makeWater(renderer, scene); fx.falls = makeFalls(G.waterfall); fx.petals = makePetals(scene); fx.fire = makeFireflies(scene); fx.mist = makeMist(scene);
   G.mural.material = new THREE.MeshBasicMaterial({ map: tex.mural }); makeGlass();
   L.lanterns.forEach((l) => { const g = G['lantern_glow_' + l.id]; g.material = new THREE.MeshBasicMaterial({ color: 0xffffff }); const p = new THREE.PointLight(0xffa04a, 0, 5, 1.8); p.position.copy(at(l.x, l.y, .75)); scene.add(p); fx['L' + l.id] = { g, p, flash: 0, body: G['lantern_' + l.id] }; });
@@ -86,10 +86,14 @@ function makeGlass() {
   const s = document.createElement('canvas'); s.width = 960; s.height = 150; const st = new THREE.CanvasTexture(s); st.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, .703), new THREE.MeshBasicMaterial({ map: st, transparent: true })); const b = new THREE.Box3().setFromObject(G.backglass), w = G.backglass; const s0 = (top + sh / 2) / px; /* height of its middle, measured up the leaning glass */ m.position.set(0, b.min.y + s0 * Math.cos(.1), b.max.z - s0 * Math.sin(.1) + .05); m.rotation.x = -.10; m.renderOrder = 3; scene.add(m); glass = { x: s.getContext('2d'), t: st, m, shown: -1, val: 0 }; drawScore(0);
 }
 const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+const digits = {}; function digit(ch) { // one glowing figure, drawn once and then stamped: the glow is far too slow to redraw while the score runs up
+  if (digits[ch]) return digits[ch]; const c = document.createElement('canvas'), w = 62, h = 92, on = SEG[ch] || ''; c.width = w + 60; c.height = 150; const x = c.getContext('2d'), P = { a: [8, 0, w - 8, 0], b: [w, 5, w, h / 2 - 5], c: [w, h / 2 + 5, w, h - 5], d: [8, h, w - 8, h], e: [0, h / 2 + 5, 0, h - 5], f: [0, 5, 0, h / 2 - 5], g: [8, h / 2, w - 8, h / 2] };
+  x.lineCap = 'round'; x.transform(1, 0, -.09, 1, 39, 29); for (const k in P) { const l = on.includes(k); x.strokeStyle = l ? '#ff9a2e' : '#2b170b'; x.lineWidth = l ? 10 : 9; x.shadowColor = '#ff7a10'; x.shadowBlur = l ? 16 : 0; x.beginPath(); x.moveTo(P[k][0], P[k][1]); x.lineTo(P[k][2], P[k][3]); x.stroke(); if (l) { x.shadowBlur = 0; x.strokeStyle = '#ffd98a'; x.lineWidth = 4; x.stroke(); } } return (digits[ch] = c);
+}
 function drawScore(v) {
   const x = glass.x; glass.shown = v; x.clearRect(0, 0, 960, 150); x.fillStyle = '#b78b3c'; x.beginPath(); x.roundRect(4, 4, 952, 142, 26); x.fill(); x.fillStyle = '#120a06'; x.beginPath(); x.roundRect(12, 12, 936, 126, 20); x.fill();
-  const s = String(v).padStart(8, ' '), w = 62, h = 92, px0 = 116; let cx = px0; const lead = s.search(/\d/);
-  for (let i = 0; i < 8; i++) { const on = SEG[s[i]] || ''; const P = { a: [8, 0, w - 8, 0], b: [w, 5, w, h / 2 - 5], c: [w, h / 2 + 5, w, h - 5], d: [8, h, w - 8, h], e: [0, h / 2 + 5, 0, h - 5], f: [0, 5, 0, h / 2 - 5], g: [8, h / 2, w - 8, h / 2] }; x.lineCap = 'round'; x.save(); x.transform(1, 0, -.09, 1, cx + 9, 29); for (const k in P) { const l = on.includes(k); x.strokeStyle = l ? '#ff9a2e' : '#2b170b'; x.lineWidth = l ? 10 : 9; x.shadowColor = '#ff7a10'; x.shadowBlur = l ? 16 : 0; x.beginPath(); x.moveTo(P[k][0], P[k][1]); x.lineTo(P[k][2], P[k][3]); x.stroke(); if (l) { x.shadowBlur = 0; x.strokeStyle = '#ffd98a'; x.lineWidth = 4; x.stroke(); } } x.restore(); x.shadowBlur = 0; cx += w + 28; if (i === 1 || i === 4) { x.fillStyle = i >= lead ? '#ffb350' : '#2b170b'; x.beginPath(); x.arc(cx - 11, 124, 6, 0, 7); x.fill(); } } glass.t.needsUpdate = true;
+  const s = String(v).padStart(8, ' '), w = 62; let cx = 116; const lead = s.search(/\d/);
+  for (let i = 0; i < 8; i++) { x.drawImage(digit(s[i]), cx - 30, 0); cx += w + 28; if (i === 1 || i === 4) { x.fillStyle = i >= lead ? '#ffb350' : '#2b170b'; x.beginPath(); x.arc(cx - 11, 124, 6, 0, 7); x.fill(); } } glass.t.needsUpdate = true;
 }
 
 // ---------- playfield inserts ----------
@@ -110,9 +114,13 @@ function makeInserts() {
 }
 
 // ---------- chrome balls: cube-map probes + analytic floor reflection ----------
-const PR = [[-2.6, -5.2], [2, -5.2], [-.35, -8.2], [-.35, -3], [-2.2, .4], [1.6, .6], [-.35, 3.3], [4.4, -3.5], [-3.6, 4], [2.6, 5.4]]; let probeRT = [];
-function probes() { const cam = new THREE.CubeCamera(.15, 60, new THREE.WebGLCubeRenderTarget(16)); const hide = ballMeshes.map((b) => b.g); hide.forEach((o) => (o.visible = false)); const sm = renderer.shadowMap.needsUpdate; key.shadow.needsUpdate = true; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-  PR.forEach(([x, y], i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(at(x, y, i > 7 ? 1.6 : .45)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
+const PR = [[-2.6, -5.2], [2, -5.2], [-.35, -8.2], [-.35, -3], [-2.2, .4], [1.6, .6], [-.35, 3.3], [4.4, -3.5], [-3.6, 4], [2.6, 5.4]]; let probeRT = [], probing = -1; const probeCam = new THREE.CubeCamera(.15, 60, new THREE.WebGLCubeRenderTarget(16)), probeAt = (i) => at(...PR[i], i > 7 ? 1.6 : .45);
+function probes() { const cam = probeCam; const hide = ballMeshes.map((b) => b.g); hide.forEach((o) => (o.visible = false)); const sm = renderer.shadowMap.needsUpdate; key.shadow.needsUpdate = true; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  PR.forEach((_, i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(probeAt(i)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
+function probeStep() { // when the light changes: one side of one probe each frame, so that play never halts for it
+  const i = Math.floor(probing / 6), side = probing % 6, rt = probeRT[i], old = renderer.getRenderTarget(), xr = renderer.xr.enabled, hide = [...ballMeshes.flatMap((b) => [b.g, b.s]), ...(LITE ? [fx.moss, G.static_leaf, G.static_petal] : [])].filter((o) => o.visible); hide.forEach((o) => (o.visible = false));
+  probeCam.position.copy(probeAt(i)); probeCam.updateMatrixWorld(true); renderer.xr.enabled = false; rt.texture.generateMipmaps = side === 5; renderer.setRenderTarget(rt, side); renderer.render(scene, probeCam.children[side]); renderer.setRenderTarget(old); rt.texture.generateMipmaps = true; renderer.xr.enabled = xr; hide.forEach((o) => (o.visible = true)); if (++probing >= PR.length * 6) probing = -1;
+}
 function makeBalls() {
   const geo = new THREE.SphereGeometry(L.ballR, 48, 32), sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   for (let i = 0; i < 3; i++) {
@@ -214,7 +222,7 @@ function animate(dt, t) {
   if (fx.sl) { fx.sl.t -= dt * 6; if (fx.sl.t <= 0) fx.sl = null; }
   flies.update(dt, t); flies.mat.color.copy(now.sky).multiplyScalar(.42).add(tmpC.copy(now.key).multiplyScalar(now.ki * .13)).add(tmpC.setRGB(1, .6, .3).multiplyScalar(now.gi * .02)); fx.mist.update(t, tmpC.copy(now.sky).multiplyScalar(.62).add(tmpD.copy(now.key).multiplyScalar(now.ki * .10)));
   for (const m of [fx.falls, fx.petals, fx.mist.pm]) m.uniforms.uKey.value.copy(now.key).multiplyScalar(now.ki * .3); fx.fire.uniforms.uAmt.value = now.fire; tmpC.copy(now.sky).multiplyScalar(1 / 1.6).lerp(tmpD.setRGB(1, 1, 1), .35).multiplyScalar(now.glass); G.mural.material.color.copy(tmpC).multiplyScalar(.95); G.backglass.material.color.copy(tmpC).multiplyScalar(1.12); skyTint();
-  if (relight > 0 && (relight -= dt) <= 0) probes();
+  if (relight > 0 && (relight -= dt) <= 0) probing = 0; if (probing >= 0) probeStep();
 }
 const tmpC = new THREE.Color(), tmpD = new THREE.Color(); function skyTint() { const u = fx.sky.material.uniforms, b = now.bg, m = (b.r + b.g + b.b) / 3; u.uTint.value.copy(b).multiplyScalar(.7 / m).addScalar(.3).multiplyScalar(m * 2.6); u.uLamp.value.setScalar(now.gi * .55); u.uNight.value = water.W.uKoiGlow.value = Math.max(0, now.fire * 1.6 - .6); }
 

@@ -1,6 +1,6 @@
 // Shared lighting model: Cycles-baked occlusion (R) and lantern glow (G) per vertex, recoloured live for
 // each time of day, plus one realtime key light with shadows. x→x, y(up-table)→-z, h→y.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LITE } from './lite.js';
 
 export const U = {
   uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uEnv: { value: new THREE.Color(1, 1, 1) },
@@ -13,7 +13,7 @@ const BASE = import.meta.env.BASE_URL + 'assets/';
 export function loadTextures(onStep) {
   const list = { rock_c: 1, rock_n: 0, moss_c: 1, moss_n: 0, fuzz: 0, bamboo_c: 1, bamboo_n: 0, walnut_c: 1, walnut_n: 0, cypress_c: 1, cypress_n: 0, water_n: 0, caustic: 0, foam: 0, butterflies: 1, playfield_c: 1, playfield_n: 0, playfield_l: 0, playfield_m: 0, riverbed: 1, backglass: 1, mural: 1, sky_day: 1, sky_glow: 1 };
   return Promise.all(Object.entries(list).map(async ([k, srgb]) => {
-    const t = await loader.loadAsync(`${BASE}${k}.webp`); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
+    const t = await loader.loadAsync(`${BASE}${k}.webp`); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = !LITE ? 8 : /playfield|riverbed|backglass|mural/.test(k) ? 4 : 2;
     if (!/playfield|riverbed|backglass|mural|butter/.test(k)) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     tex[k] = t; onStep?.();
   })).then(() => { U.uLM.value = tex.playfield_l; U.uCaustic.value = tex.caustic; });

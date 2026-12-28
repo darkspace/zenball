@@ -19,7 +19,8 @@
     "vite": "^8.4.6"
   },
   "devDependencies": {
-    "@gltf-transform/cli": "^4.5.1"
+    "@gltf-transform/cli": "^4.5.1",
+    "meshoptimizer": "~1.2.0"
   },
   "type": "module",
   "private": true,

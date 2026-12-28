@@ -1,23 +1,31 @@
-// All sound is synthesised: water, a pentatonic koto, temple bell, bamboo and wood.
+// All sound is synthesised in the browser, there are no sound files: water, a pentatonic koto, temple bell, bamboo and wood.
+// The water and the koto notes are worked out once, just after the start, and then only played back. Effects are made as they happen.
 // Every effect has a place in the garden: sound.at(position).splash() is heard from there, louder and wider as the camera
 // comes near. Positions are three.js coordinates (x, height, -y). Only the quiet background koto has no place.
+import { LITE } from './lite.js';
 const SC = [146.83, 164.81, 196, 220, 246.94, 293.66, 329.63, 392, 440, 493.88, 587.33, 659.26, 783.99, 880]; // D E G A B
 const NEAR = { ref: 8, roll: .8, gain: 1.7 }, WATER = { ref: 3.5, roll: .9 }; // how fast a sound fades with distance: water much faster than the ball
 const FALLS = [[-.35, 2.8, -7.15, .9], [-.35, 1.5, -6.3, .9], [-.35, .35, -5.3, 1.4]], STREAM = [[-.4, 0, -2.2, .5], [-.3, 0, 2.6, .5], [-.35, 0, 7.6, .5]]; // x, height, z, level: one source per step of the falls, three down the stream
 export class Sound {
   constructor() { this.muted = localStorage.getItem('zenball.mute') === '1'; this.last = {}; this.kb = {}; this.rolls = []; this.mel = { deg: 5 }; }
   start(ctx) { // ctx: an OfflineAudioContext when measuring levels
-    if (this.c) { this.c.resume(); return; } const c = this.c = ctx || new (window.AudioContext || window.webkitAudioContext)(); this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : .8; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
-    const ir = c.createBuffer(2, c.sampleRate * 2.8, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2.8; } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .32; this.rev.connect(rg).connect(this.out);
+    if (this.c) { this.c.resume(); return; } const c = this.c = ctx || new (window.AudioContext || window.webkitAudioContext)(LITE ? { latencyHint: .05 } : {}); this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : .8; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+    const wet = c.sampleRate * 2, ir = c.createBuffer(2, wet, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < wet; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / wet / 1.4) ** 2.8 * Math.min(1, (1 - i / wet) * 8); } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .32; this.rev.connect(rg).connect(this.out);
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), nd = nb.getChannelData(0); let b = 0; for (let i = 0; i < nd.length; i++) { const w = Math.random() * 2 - 1; b = b * .96 + w * .04; nd[i] = w * .35 + b * 2.2; }
-    this.amb = c.createGain(); this.amb.gain.value = 0; this.amb.gain.linearRampToValueAtTime(1, c.currentTime + 3); this.amb.connect(this.out);
+    this.amb = c.createGain(); this.amb.gain.value = 0; this.amb.connect(this.out); this.ready = this.waters().catch((e) => console.warn('water sound', e));
     this.bus = { dry: this.out, wet: this.rev };
-    const loop = (to, f, q, g, rate, type) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.playbackRate.value = rate; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = c.createGain(); gn.gain.value = g * 1.2; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .07 + Math.random() * .1; lg.gain.value = f * .22; lfo.connect(lg).connect(fl.frequency); lfo.start(); s.connect(fl).connect(gn).connect(to); s.start(0, Math.random() * 3); };
-    const water = ([x, y, z, g], bands) => { const p = this.panner({ x, y, z }, WATER); p.connect(this.amb); for (const [f, q, k, rate, type] of bands) loop(p, f, q, k * g, rate, type); };
-    FALLS.forEach((w, i) => water(w, [[1000 - i * 120, .5, .13, 1, 'bandpass'], [2900 - i * 250, .7, .055, .8, 'bandpass'], [300 - i * 40, .6, .17, .6, 'lowpass']]));
-    STREAM.forEach((w) => water(w, [[620, 1.6, .16, .7, 'bandpass'], [1700, 1.8, .05, .5, 'bandpass']]));
     if (ctx) return;
     this.nextNote = c.currentTime + 2; this.timer = setInterval(() => this.music(), 200);
+    const notes = [...SC, ...SC.slice(0, 5).map((f) => f / 2), ...SC.slice(5).map((f) => f * 2)], tune = () => { const f = notes.shift(); if (f) { this.string(f); setTimeout(tune, 120); } }; setTimeout(tune, 300); // so that no note has to be made in the middle of a rally
+  }
+  async waters() { // each stretch of water is mixed once into a loop, its end faded into its beginning. Lengths differ, so together they never repeat
+    const c = this.c, sr = c.sampleRate, all = [...FALLS.map((w, i) => [w, [[1000 - i * 120, .5, .13, 1, 'bandpass'], [2900 - i * 250, .7, .055, .8, 'bandpass'], [300 - i * 40, .6, .17, .6, 'lowpass']]]), ...STREAM.map((w) => [w, [[620, 1.6, .16, .7, 'bandpass'], [1700, 1.8, .05, .5, 'bandpass']]])];
+    const o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(all.length, Math.ceil(sr * 13), sr), mix = o.createChannelMerger(all.length); mix.connect(o.destination);
+    all.forEach(([w, bands], i) => { for (const [f, q, k, rate, type] of bands) { const s = o.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate; const fl = o.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = o.createGain(); gn.gain.value = k * w[3] * 1.2; const lfo = o.createOscillator(), lg = o.createGain(); lfo.frequency.value = .07 + Math.random() * .1; lg.gain.value = f * .22; lfo.connect(lg).connect(fl.frequency); lfo.start(); s.connect(fl).connect(gn).connect(mix, 0, i); s.start(0, Math.random() * 3); } });
+    const r = await o.startRendering();
+    all.forEach(([[x, y, z]], i) => { const d = r.getChannelData(i), n = Math.floor(sr * (9 + i * .57)), b = c.createBuffer(1, n, sr), e = b.getChannelData(0); e.set(d.subarray(0, n)); for (let k = 0; k < sr; k++) { const a = k / sr * Math.PI / 2; e[k] = d[k] * Math.sin(a) + d[n + k] * Math.cos(a); }
+      const s = c.createBufferSource(), p = this.panner({ x, y, z }, WATER); s.buffer = b; s.loop = true; s.connect(p).connect(this.amb); s.start(); });
+    this.amb.gain.setValueAtTime(0, c.currentTime); this.amb.gain.linearRampToValueAtTime(1, c.currentTime + 3);
   }
   panner(p, k = NEAR) { const n = this.c.createPanner(); n.panningModel = 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = k.ref; n.rolloffFactor = k.roll; this.put(n, p); return n; }
   put(n, p) { if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z); }
@@ -25,16 +33,17 @@ export class Sound {
     const s = Object.create(this); if (!this.c || !p) return s; const g = this.c.createGain(), n = this.panner(p, k), w = this.c.createGain(); g.gain.value = NEAR.gain; w.gain.value = .45; g.connect(n).connect(this.out); n.connect(this.rev); g.connect(w).connect(this.rev); s.bus = { dry: g }; return s;
   }
   listen(m) { // m: the camera's world matrix. High above the table the ears sit part of the way down towards it, so left and right stay audible.
-    if (!this.c) return; const l = this.c.listener, T = this.c.currentTime, fx = -m[8], fy = -m[9], fz = -m[10], d = Math.max(0, m[13] - 3) * .62, P = [m[12] + fx * d, m[13] + fy * d, m[14] + fz * d];
-    if (l.positionX) [l.positionX, l.positionY, l.positionZ, l.forwardX, l.forwardY, l.forwardZ, l.upX, l.upY, l.upZ].forEach((a, i) => { const v = [...P, fx, fy, fz, m[4], m[5], m[6]][i]; this.heard ? a.setTargetAtTime(v, T, .03) : (a.value = v); }); else { l.setPosition(...P); l.setOrientation(fx, fy, fz, m[4], m[5], m[6]); } this.heard = true;
+    if (!this.c || (this.heard && this.c.currentTime - this.heard < .032)) return; /* about 30 times a second: every change makes the browser place every sound again */ const l = this.c.listener, fx = -m[8], fy = -m[9], fz = -m[10], d = Math.max(0, m[13] - 3) * .62, P = [m[12] + fx * d, m[13] + fy * d, m[14] + fz * d];
+    if (l.positionX) [l.positionX, l.positionY, l.positionZ, l.forwardX, l.forwardY, l.forwardZ, l.upX, l.upY, l.upZ].forEach((a, i) => { const v = [...P, fx, fy, fz, m[4], m[5], m[6]][i]; if (Math.abs(a.value - v) > (i < 3 ? .04 : .008)) a.value = v; }); else { l.setPosition(...P); l.setOrientation(fx, fy, fz, m[4], m[5], m[6]); } this.heard = this.c.currentTime || 1e-6;
   }
   toggle() { this.muted = !this.muted; localStorage.setItem('zenball.mute', this.muted ? '1' : '0'); if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .8, this.c.currentTime, .05); return this.muted; }
   pause(p) { if (this.c) p ? this.c.suspend() : this.c.resume(); }
   gate(k, ms) { const n = performance.now(); if (n - (this.last[k] || 0) < ms) return false; this.last[k] = n; return !!this.c; }
-  pluck(f, g = .2, t = 0, bright = .5) { // Karplus–Strong rendered to a buffer, cached per pitch
-    const c = this.c; if (!c) return; const key = f.toFixed(1); if (!this.kb[key]) { const sr = c.sampleRate, n = Math.floor(sr * 2.4), buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0), N = Math.round(sr / f); const r = new Float32Array(N); let lp = 0; for (let i = 0; i < N; i++) { lp = lp * bright + (Math.random() * 2 - 1) * (1 - bright); r[i] = lp * 1.6; } let j = 0; for (let i = 0; i < n; i++) { const k = (j + 1) % N; d[i] = r[j]; r[j] = (r[j] * .52 + r[k] * .48) * .9965; j = k; } this.kb[key] = buf; }
-    const s = c.createBufferSource(); s.buffer = this.kb[key]; const a = c.createGain(); a.gain.value = g; s.connect(a); this.send(a); s.start(c.currentTime + t);
+  pluck(f, g = .2, t = 0) { // Karplus–Strong rendered to a buffer, cached per pitch
+    const c = this.c; if (!c) return;
+    const s = c.createBufferSource(); s.buffer = this.string(f); const a = c.createGain(); a.gain.value = g; s.connect(a); this.send(a); s.start(c.currentTime + t);
   }
+  string(f, bright = f < SC[0] ? .7 : .55) { const c = this.c, key = f.toFixed(1); if (!this.kb[key]) { const sr = c.sampleRate, n = Math.floor(sr * 2.4), buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0), N = Math.round(sr / f); const r = new Float32Array(N); let lp = 0; for (let i = 0; i < N; i++) { lp = lp * bright + (Math.random() * 2 - 1) * (1 - bright); r[i] = lp * 1.6; } let j = 0; for (let i = 0; i < n; i++) { const k = (j + 1) % N; d[i] = r[j]; r[j] = (r[j] * .52 + r[k] * .48) * .9965; j = k; } this.kb[key] = buf; } return this.kb[key]; }
   tone(f, g, dur, type = 'sine', t = 0, rev = true, f2) { const c = this.c; if (!c) return; const o = c.createOscillator(), a = c.createGain(), T = c.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + dur); a.gain.setValueAtTime(0, T); a.gain.linearRampToValueAtTime(g, T + .004); a.gain.exponentialRampToValueAtTime(.0001, T + dur); o.connect(a); this.send(a, rev); o.start(T); o.stop(T + dur + .05); }
   burst(f, q, g, dur, type = 'bandpass', t = 0, f2, rise = 0) { const c = this.c; if (!c) return; const s = c.createBufferSource(), fl = c.createBiquadFilter(), a = c.createGain(), T = c.currentTime + t; s.buffer = this.noise; fl.type = type; fl.frequency.setValueAtTime(f, T); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, T + dur); fl.Q.value = q; if (rise) { a.gain.setValueAtTime(0, T); a.gain.linearRampToValueAtTime(g, T + rise); } else a.gain.setValueAtTime(g, T); a.gain.exponentialRampToValueAtTime(.0001, T + dur); s.connect(fl).connect(a); this.send(a); s.start(T, Math.random() * 3); s.stop(T + dur + .05); }
   send(a, rev = true) { a.connect(this.bus.dry); if (rev && this.bus.wet) a.connect(this.bus.wet); }
@@ -62,15 +71,18 @@ export class Sound {
   drain() { this.tone(300, .12, 1.4, 'sine', 0, true, 90); this.run([7, 5, 4, 2, 0], .16, .16); }
   roll(i, on, speed = 0, p, o = {}) { // each ball's own voice, fed every frame. on: what it rolls on (sand, bamboo, wire, pool) or nothing; o: { gone: distance along the ramp, veil: behind the waterfall }
     const c = this.c; if (!c) return; let r = this.rolls[i];
-    if (!r) { if (!on) return; r = this.rolls[i] = { g: {}, f: {}, lp: c.createBiquadFilter(), n: this.panner(p), held: 0, tick: 0 }; const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; r.lp.type = 'lowpass'; r.lp.frequency.value = 16000; r.lp.Q.value = .4; r.lp.connect(r.n).connect(this.out);
-      for (const [k, q, h] of [['sand', .9], ['bamboo', 5, 2.55], ['wire', 16, 1.52], ['pool', 3.5]]) { const g = r.g[k] = c.createGain(); g.gain.value = 0; g.connect(r.lp); r.f[k] = [1, h].filter(Boolean).map((m) => { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; s.connect(f).connect(g); return { f, m }; }); }
+    if (!r) { if (!on) return; r = this.rolls[i] = { g: {}, f: {}, lp: c.createBiquadFilter(), n: this.panner(p), held: 0, tick: 0, src: c.createBufferSource(), live: {} }; const s = r.src; s.buffer = this.noise; s.loop = true; r.lp.type = 'lowpass'; r.lp.frequency.value = 16000; if (r.lp.frequency.automationRate) r.lp.frequency.automationRate = 'k-rate'; r.lp.Q.value = .4; r.lp.connect(r.n).connect(this.out);
+      for (const [k, q, h] of [['sand', .9], ['bamboo', 5, 2.55], ['wire', 16, 1.52], ['pool', 3.5]]) { const g = r.g[k] = c.createGain(); g.gain.value = 0; g.connect(r.lp); r.f[k] = [1, h].filter(Boolean).map((m) => { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; if (f.frequency.automationRate) f.frequency.automationRate = 'k-rate'; f.connect(g); return { f, m }; }); }
       s.start(0, i); r.voice = Object.create(this); r.voice.bus = { dry: r.lp }; }
     const T = c.currentTime, G = NEAR.gain, v = Math.min(1, speed / 16); let level = 0, pitch = 0;
     if (on === 'sand') { level = Math.min(.05, speed * .0022) * G; pitch = 170 + speed * 24; } else if (on === 'bamboo') { level = .17 * v ** .8 * G; pitch = 250 + speed * 7; } else if (on === 'wire') { level = .60 * v ** .8 * G; pitch = 1250 + speed * 22; }
     if (on === 'pool') { r.held += o.dt || 0; const q = r.held; r.turn = (r.turn || 0) + (o.dt || 0) * (8 + q * 7); level = Math.min(1, q * 4) * (.17 + .09 * Math.sin(r.turn)) * G; pitch = 380 + q * 130 + 150 * Math.sin(r.turn); } else r.held = r.turn = 0; // the moon pool swirls faster and higher until it lets go
-    for (const k in r.g) r.g[k].gain.setTargetAtTime(k === on ? level : 0, T, k === on ? .04 : .06); if (!on) return;
-    if (pitch) r.f[on].forEach(({ f, m }) => f.frequency.setTargetAtTime(pitch * m, T, .05)); this.put(r.n, p); r.lp.frequency.setTargetAtTime(o.veil ? 420 : 16000, T, o.veil ? .07 : .02);
+    for (const k in r.g) { // only the surface under the ball is worked out; the one it left fades, then rests
+      if (k === on) { if (!r.live[k]) r.f[k].forEach(({ f }) => r.src.connect(f)); r.live[k] = T; r.g[k].gain.setTargetAtTime(level, T, .04); } else if (r.live[k]) { if (r.was === k) r.g[k].gain.setTargetAtTime(0, T, .06); if (T - r.live[k] > .5) { r.live[k] = 0; r.f[k].forEach(({ f }) => r.src.disconnect(f)); } }
+    }
+    r.was = on; if (!on) return;
+    if (pitch) r.f[on].forEach(({ f, m }) => f.frequency.setTargetAtTime(pitch * m, T, .05)); if (!(T - r.put < .032)) { this.put(r.n, p); r.put = T; } r.lp.frequency.setTargetAtTime(o.veil ? 420 : 16000, T, o.veil ? .07 : .02);
     if (on === 'bamboo' || on === 'wire') { const n = Math.floor(o.gone / (on === 'wire' ? .85 : .5)); if (n !== r.tick && speed > .6) { const w = .4 + .6 * v; if (on === 'wire') { const f = 1500 + (n * 7 % 5) * 90; r.voice.tone(f, .055 * w, .16, 'sine', 0, false); r.voice.tone(f * 2.7, .018 * w, .07, 'sine', 0, false); } else { const f = 300 + (n * 7 % 5) * 26; r.voice.tone(f, .15 * w, .06, 'triangle', 0, false, f * .8); r.voice.burst(f * 2.4, 4, .10 * w, .03); } } r.tick = n; } // knots in the bamboo, rings on the wire
   }
-  music() { const c = this.c; if (c.state !== 'running') return; while (this.nextNote < c.currentTime + .4) { const t = Math.max(0, this.nextNote - c.currentTime); if (Math.random() < .8) { this.pluck(SC[Math.floor(Math.random() * 9)], .055 + Math.random() * .03, t, .6); if (Math.random() < .3) this.pluck(SC[Math.floor(Math.random() * 5)] / 2, .06, t + .03, .7); } if (Math.random() < .12) { const f = SC[5 + Math.floor(Math.random() * 5)]; this.tone(f, .022, 3.2, 'sine', t); this.tone(f * 1.004, .016, 3.2, 'triangle', t + .04); } this.nextNote += [.6, .9, 1.2, 1.8, 2.7][Math.floor(Math.random() * 5)]; } }
+  music() { const c = this.c; if (c.state !== 'running') return; while (this.nextNote < c.currentTime + .4) { const t = Math.max(0, this.nextNote - c.currentTime); if (Math.random() < .8) { this.pluck(SC[Math.floor(Math.random() * 9)], .055 + Math.random() * .03, t); if (Math.random() < .3) this.pluck(SC[Math.floor(Math.random() * 5)] / 2, .06, t + .03); } if (Math.random() < .12) { const f = SC[5 + Math.floor(Math.random() * 5)]; this.tone(f, .022, 3.2, 'sine', t); this.tone(f * 1.004, .016, 3.2, 'triangle', t + .04); } this.nextNote += [.6, .9, 1.2, 1.8, 2.7][Math.floor(Math.random() * 5)]; } }
 }

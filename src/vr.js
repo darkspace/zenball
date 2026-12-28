@@ -1,6 +1,6 @@
 // VR trial: the same garden at the size of a real table, seen from the player's own head.
 // The game's units stay as they are. Head and hand positions, which come in metres, are scaled up instead, so light, water and physics need no changes.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { LITE } from './lite.js';
 export const UNIT = 17.78, EDGE = 10.3; // units to a metre (a .24 ball is then 27 mm across, like a real one); where the table's front edge is
 const DROP = .72, BACK = .25;           // metres: the table lies this far below the eyes, and starts this far in front of them. Fits standing and sitting
 
@@ -27,6 +27,7 @@ export class VR {
   async enter() { // must be called straight from a click
     const s = await navigator.xr.requestSession('immersive-vr'); this.s = s; this.r.xr.enabled = true;
     s.addEventListener('visibilitychange', () => { if (s.visibilityState !== 'visible') this.cb.hide(); });
+    if (LITE) { const r = [...(s.supportedFrameRates || [])].filter((f) => f >= 72); if (r.length) s.updateTargetFrameRate?.(Math.min(...r))?.catch(() => {}); } // a steady 72 pictures a second beats an uneven 90
     try { await this.r.xr.setSession(s); } catch (e) { this.r.xr.enabled = false; this.s = null; s.end().catch(() => {}); throw e; }
   }
   leave() { return this.s?.end(); }
