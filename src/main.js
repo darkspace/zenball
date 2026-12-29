@@ -246,9 +246,9 @@ const pads = new Pads((k, on) => { // a controller does just what the keys do
   if (k === 'L' || k === 'R') game.flip(k, on); if (k === 'go' && !on) charge(false);
 });
 addEventListener('gamepaddisconnected', () => { pads.read([]); if (document.body.classList.contains('pad') && !paused) pause(); }); // a flat battery should not cost a ball
-const wake = () => { if (!paused && !document.hidden && sound.c?.state === 'suspended') sound.c.resume(); }; // browsers hold the sound back until a key or click
+const wake = () => { if (!paused && !document.hidden) sound.wake(); }; // browsers hold the sound back until a key or click
 for (const n of ['keydown', 'pointerdown']) addEventListener(n, () => { document.body.classList.remove('pad'); wake(); }, true); addEventListener('pointerup', wake, true); // a finger or VR pointer counts only once lifted
-document.addEventListener('visibilitychange', () => { if (vr.on) return; if (document.hidden) sound.pause(true); else wake(); }); // no music from a tab nobody is looking at
+document.addEventListener('visibilitychange', () => { if (vr.on) return; if (document.hidden) sound.pause(true); else if (!paused) sound.pause(false); }); // no music from a tab nobody is looking at
 function bump(s) { if (game.state !== 'play') return; if (!game.nudge(s || (Math.random() - .5) * 3, 3.2)) return; shake = .12; sound.at(SPOT.front).wood(.5, 110); }
 addEventListener('blur', () => { down.clear(); game?.flip('L', false); game?.flip('R', false); if (charging) { charging = false; } if (ready && game.state === 'play' && !paused && !q.has('play') && !vr.on) pause(); });
 const touch = new Map(); const cv = $('view'); cv.addEventListener('pointerdown', (e) => { if (!ready || paused || (e.pointerType === 'mouse' && e.button)) return; cv.setPointerCapture(e.pointerId); if (table.inLane()) { charge(true); touch.set(e.pointerId, { k: 'c' }); return; } const id = e.clientX < innerWidth / 2 ? 'L' : 'R'; touch.set(e.pointerId, { k: id, y: e.clientY }); game.flip(id, true); }); cv.addEventListener('pointermove', (e) => { const t = touch.get(e.pointerId); if (t?.y && t.y - e.clientY > 90) { t.y = 0; bump(0); } });
@@ -260,8 +260,8 @@ $('bPause').onclick = () => { pause(); $('bPause').blur(); };
 
 // ---------- VR ----------
 const vr = new VR(renderer, scene, camera, {
-  start() { shake = 0; $('vr').textContent = 'Leave VR'; }, hide() { if (!paused) pause(); },
-  end() { $('vr').textContent = 'Enter VR'; pads.read([]); frames = 0; if (!paused) pause(); resize(); } });
+  start() { shake = 0; fpsN = fpsT = 0; $('vr').textContent = 'Leave VR'; }, hide() { if (!paused) pause(); },
+  end() { $('vr').textContent = 'Enter VR'; pads.read([]); frames = 0; fpsN = fpsT = 0; if (!paused) pause(); resize(); } });
 async function vrCheck() { const ok = await VR.ready(); $('vr').hidden = !ok && !vr.on; } vrCheck(); navigator.xr?.addEventListener?.('devicechange', vrCheck);
 $('vr').onclick = async () => { $('vr').blur(); if (vr.on) return vr.leave(); sound.start(); try { await vr.enter(); } catch (e) { console.warn('VR', e); $('menuSub').textContent = 'VR could not start. Check that the headset is on and ready.'; } };
 function vrFrame(f) { const pad = vr.update(f); if (!pad) return; pads.read([pad]); fx.fire.uniforms.uPx.value = fx.mist.pm.uniforms.uPx.value = vr.lens;
@@ -269,11 +269,12 @@ function vrFrame(f) { const pad = vr.update(f); if (!pad) return; pads.read([pad
   if (paused) vr.say('Press A to continue', help); else if (game.state === 'attract') vr.say('Press A to begin', help); else if (game.state === 'over') vr.say('Press A to play again', `You scored ${game.score.toLocaleString('en-US')}`); else if (viewT > 0) vr.say(tip); else if (lane) vr.say('Hold A, then let go', game.ball === 1 ? 'Stick up: nudge\nX: speed   B: pause' : ''); else vr.say(''); }
 
 // ---------- loop ----------
-let last = 0, clock = 0, slow = 0, frames = 0, ft = 16; game = new Game(table, say);
+let last = 0, clock = 0, slow = 0, frames = 0, ft = 16, fpsN = 0, fpsT = 0; game = new Game(table, say);
 function advance(dt) { table.update(dt); for (const e of table.drainEvents()) { game.on(e); react(e); } game.update(dt); }
 function frame(ts) {
   const raw = (ts - last) / 1000; const dt = Math.min(.05, Math.max(0, raw)); last = ts; const run = !paused; if (run) { clock += dt; U.uTime.value = clock; pace += (PACES[paceI].k - pace) * Math.min(1, dt * 5); if (charging) power = Math.min(1, power + dt * 1.05); else power *= Math.exp(-dt * 30); if (game.state === 'play' || game.state === 'bonus') { advance(dt * pace); game.tick(dt); } daylight(dt); animate(dt, clock); life.update(dt, hour); }
   if (run) { const x = renderer.xr.enabled; renderer.xr.enabled = false; water.update(dt); renderer.xr.enabled = x; } drawBalls(dt); drawHud(dt); if (vr.on) shake = 0; else { moveCam(dt); camera.updateMatrixWorld(); } sound.listen(camera.matrixWorld.elements); if (vr.on) renderer.render(scene, camera); else comp.render(dt); ft += (raw * 1000 - ft) * .05; // drop resolution if the GPU can't keep up
+  if (ready) { if (!fpsT || ts - fpsT > 2000) { fpsT = ts; fpsN = 0; } else if (++fpsN && ts - fpsT >= 500) { const v = Math.round(fpsN * 1000 / (ts - fpsT)); set('fps', v + ' fps'); if (vr.on) vr.setFps(v); fpsT = ts; fpsN = 0; } }
   if (ready && !vr.on && ++frames > 90 && document.visibilityState === 'visible' && !q.has('fixed')) { slow = ft > 20 ? slow + 1 : ft < 17.5 ? Math.max(0, slow - 1) : slow; if (slow > 60 && scale > .5) { scale *= .85; slow = 0; frames = 0; resize(); } }
 }
 renderer.setAnimationLoop((t, f) => { if (!ready) return; if (vr.on) { vrFrame(f); return frame(t); } pads.read(document.hasFocus() ? navigator.getGamepads?.() : []); frame(t); });
