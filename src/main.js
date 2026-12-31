@@ -12,7 +12,7 @@ if (gl2) { const get = gl2.getContextAttributes.bind(gl2); gl2.getContextAttribu
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), ...(gl2 && { context: gl2 }), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 1, 120), table = new Table(), sound = new Sound(), life = new Life(sound);
-const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(-7.5, 17, -8.5); key.target.position.set(0, 0, 0); key.castShadow = true; Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 }); key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 2.2; key.shadow.autoUpdate = false; scene.add(key, key.target);
+const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(-7.5, 17, -8.5); key.target.position.set(0, 0, 0); key.castShadow = true; Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 }); key.shadow.mapSize.set(LITE ? 2048 : 4096, LITE ? 2048 : 4096); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 2.2; key.shadow.autoUpdate = false; scene.add(key, key.target);
 
 // ---------- pace: slows the whole table together (ball, flippers, launch, timers), so every shot still goes where it always did ----------
 const PACES = [{ name: 'Drifting Petal', k: .5 }, { name: 'Winding Stream', k: .72 }, { name: 'Waterfall', k: 1 }]; let paceI = Math.max(0, Math.min(2, Math.floor(+(q.get('pace') ?? localStorage.getItem('zenball.pace') ?? 1)))) || 0, pace = PACES[paceI].k, tip = '';
@@ -36,16 +36,16 @@ async function boot() {
   build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; sound.start(); /* music on the title screen: at once where the browser allows it, otherwise from the first click or key */ if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
 }
 function build(root) {
-  const SH = LITE ? 3 : 5; M = makeMaterials(SH); envMap(); skybox();
+  const SH = LITE ? 2 : 5; M = makeMaterials(SH); envMap(); skybox();
   // the glTF optimiser merges look-alike materials, so shading is chosen by object name
   const matOf = (n) => { const m = n.match(/^static_(\w+)/); if (m) return m[1]; return { playfield: 'playfield', flipper_top: 'bamboo', flipper_cap: 'brass', flipper: 'black', lantern: 'granite', tile: 'tile', wheel: 'cypress', shishi: 'bamboo', kicker: 'bamboo', lotus: 'petal', plunger: 'steel', spring: 'steel' }[Object.keys({ playfield: 1, flipper_top: 1, flipper_cap: 1, flipper: 1, lantern: 1, tile: 1, wheel: 1, shishi: 1, kicker: 1, lotus: 1, plunger: 1, spring: 1 }).find((k) => n.startsWith(k))]; };
   const meshes = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) meshes.push(o); G[o.name] = o; });
   for (const o of meshes) {
     const uv = o.geometry.attributes.uv; if (uv && !uv.done) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); uv.done = true; } // glTF v runs down, our textures run up
-    o.material = M[matOf(o.name)] || o.material; o.receiveShadow = true; o.castShadow = !/^(playfield|static_moss|waterfall|mural|backglass|flipper|plunger|spring|lotus|static_brass_x)/.test(o.name) && !/glow/.test(o.name); if (!/^(flipper|plunger|spring|wheel|shishi|kicker|tile|lantern|lotus)/.test(o.name)) { o.matrixAutoUpdate = false; }
+    o.material = M[matOf(o.name)] || o.material; o.receiveShadow = !LITE || !/^static_(leaf|petal)/.test(o.name); o.castShadow = !/^(playfield|static_moss|waterfall|mural|backglass|flipper|plunger|spring|lotus|static_brass_x)/.test(o.name) && !/glow/.test(o.name); if (!/^(flipper|plunger|spring|wheel|shishi|kicker|tile|lantern|lotus)/.test(o.name)) { o.matrixAutoUpdate = false; }
   }
   scene.add(root);
-  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = true; scene.add(sh); fx.moss = sh;
+  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = !LITE; scene.add(sh); fx.moss = sh;
   water = makeWater(renderer, scene); fx.falls = makeFalls(G.waterfall); fx.petals = makePetals(scene); fx.fire = makeFireflies(scene); fx.mist = makeMist(scene);
   G.mural.material = new THREE.MeshBasicMaterial({ map: tex.mural }); makeGlass();
   L.lanterns.forEach((l) => { const g = G['lantern_glow_' + l.id]; g.material = new THREE.MeshBasicMaterial({ color: 0xffffff }); const p = new THREE.PointLight(0xffa04a, 0, 5, 1.8); p.position.copy(at(l.x, l.y, .75)); scene.add(p); fx['L' + l.id] = { g, p, flash: 0, body: G['lantern_' + l.id] }; });
@@ -76,7 +76,7 @@ function skybox() { // a lake garden all the way round, out of focus (blender/sk
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }); // falls away to dark underneath, so the table and the score stand out
-  fx.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); fx.sky.frustumCulled = false; fx.sky.renderOrder = 1; scene.add(fx.sky); }
+  fx.sky = new THREE.Mesh(new THREE.SphereGeometry(1, LITE ? 24 : 48, LITE ? 16 : 32), m); fx.sky.frustumCulled = false; fx.sky.renderOrder = 1; scene.add(fx.sky); }
 
 // ---------- backglass with title and seven-segment score ----------
 function makeGlass() {
@@ -116,13 +116,13 @@ function makeInserts() {
 // ---------- chrome balls: cube-map probes + analytic floor reflection ----------
 const PR = [[-2.6, -5.2], [2, -5.2], [-.35, -8.2], [-.35, -3], [-2.2, .4], [1.6, .6], [-.35, 3.3], [4.4, -3.5], [-3.6, 4], [2.6, 5.4]]; let probeRT = [], probing = -1; const probeCam = new THREE.CubeCamera(.15, 60, new THREE.WebGLCubeRenderTarget(16)), probeAt = (i) => at(...PR[i], i > 7 ? 1.6 : .45);
 function probes() { const cam = probeCam; const hide = ballMeshes.map((b) => b.g); hide.forEach((o) => (o.visible = false)); const sm = renderer.shadowMap.needsUpdate; key.shadow.needsUpdate = true; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-  PR.forEach((_, i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(probeAt(i)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
+  PR.forEach((_, i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(LITE ? 64 : 128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(probeAt(i)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
 function probeStep() { // when the light changes: one side of one probe each frame, so that play never halts for it
   const i = Math.floor(probing / 6), side = probing % 6, rt = probeRT[i], old = renderer.getRenderTarget(), xr = renderer.xr.enabled, hide = [...ballMeshes.flatMap((b) => [b.g, b.s]), ...(LITE ? [fx.moss, G.static_leaf, G.static_petal] : [])].filter((o) => o.visible); hide.forEach((o) => (o.visible = false));
   probeCam.position.copy(probeAt(i)); probeCam.updateMatrixWorld(true); renderer.xr.enabled = false; rt.texture.generateMipmaps = side === 5; renderer.setRenderTarget(rt, side); renderer.render(scene, probeCam.children[side]); renderer.setRenderTarget(old); rt.texture.generateMipmaps = true; renderer.xr.enabled = xr; hide.forEach((o) => (o.visible = true)); if (++probing >= PR.length * 6) probing = -1;
 }
 function makeBalls() {
-  const geo = new THREE.SphereGeometry(L.ballR, 48, 32), sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const geo = new THREE.SphereGeometry(L.ballR, LITE ? 28 : 48, LITE ? 20 : 32), sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   for (let i = 0; i < 3; i++) {
     const m = new THREE.ShaderMaterial({ uniforms: { ...U, eA: { value: null }, eB: { value: null }, uMix: { value: 0 }, tPF: { value: tex.playfield_c }, tPM: { value: tex.playfield_m }, uC: { value: new V() }, uKeyC: { value: new THREE.Color() }, uKeyD: { value: key.position.clone().normalize() } }, vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: /* glsl */`uniform samplerCube eA, eB; uniform float uMix; uniform sampler2D tPF, tPM, uLM; uniform vec3 uC, uKeyC, uKeyD, uSky, uGlow; varying vec3 vN; varying vec3 vP;
@@ -221,7 +221,7 @@ function animate(dt, t) {
   water.W.uKoi.value.forEach((k, i) => { const T = t * (.10 + i * .017) + i * 2.1; const f = (T) => { const y = -2.6 + Math.sin(T) * 5.6 + i * .25; return [L.cx + Math.sin(T * 3.1 + i) * .42, Math.max(-8.4, Math.min(4.1, y))]; }; const a = f(T), b = f(T + .02); const an = Math.atan2(b[1] - a[1], b[0] - a[0]); k.set(a[0], a[1], an, 0); });
   if (fx.sl) { fx.sl.t -= dt * 6; if (fx.sl.t <= 0) fx.sl = null; }
   flies.update(dt, t); flies.mat.color.copy(now.sky).multiplyScalar(.42).add(tmpC.copy(now.key).multiplyScalar(now.ki * .13)).add(tmpC.setRGB(1, .6, .3).multiplyScalar(now.gi * .02)); fx.mist.update(t, tmpC.copy(now.sky).multiplyScalar(.62).add(tmpD.copy(now.key).multiplyScalar(now.ki * .10)));
-  for (const m of [fx.falls, fx.petals, fx.mist.pm]) m.uniforms.uKey.value.copy(now.key).multiplyScalar(now.ki * .3); fx.fire.uniforms.uAmt.value = now.fire; tmpC.copy(now.sky).multiplyScalar(1 / 1.6).lerp(tmpD.setRGB(1, 1, 1), .35).multiplyScalar(now.glass); G.mural.material.color.copy(tmpC).multiplyScalar(.95); G.backglass.material.color.copy(tmpC).multiplyScalar(1.12); skyTint();
+  for (const m of [fx.falls, fx.petals, fx.mist.pm]) m.uniforms.uKey.value.copy(now.key).multiplyScalar(now.ki * .3); fx.fire.uniforms.uAmt.value = now.fire; fx.fire.pts.visible = now.fire > .001; tmpC.copy(now.sky).multiplyScalar(1 / 1.6).lerp(tmpD.setRGB(1, 1, 1), .35).multiplyScalar(now.glass); G.mural.material.color.copy(tmpC).multiplyScalar(.95); G.backglass.material.color.copy(tmpC).multiplyScalar(1.12); skyTint();
   if (relight > 0 && (relight -= dt) <= 0) probing = 0; if (probing >= 0) probeStep();
 }
 const tmpC = new THREE.Color(), tmpD = new THREE.Color(); function skyTint() { const u = fx.sky.material.uniforms, b = now.bg, m = (b.r + b.g + b.b) / 3; u.uTint.value.copy(b).multiplyScalar(.7 / m).addScalar(.3).multiplyScalar(m * 2.6); u.uLamp.value.setScalar(now.gi * .55); u.uNight.value = water.W.uKoiGlow.value = Math.max(0, now.fire * 1.6 - .6); }

@@ -21,7 +21,7 @@ export function vrPad(sources) { // both VR controllers as one ordinary gamepad,
 export class VR {
   constructor(renderer, scene, camera, on) { // on: { start, end, hide }
     Object.assign(this, { r: renderer, scene, camera, cb: on, on: false, placed: false }); this.rig = new THREE.Group(); this.hands = []; this.lens = 1;
-    renderer.xr.setReferenceSpaceType('local'); renderer.xr.addEventListener('sessionstart', () => this.begin()); renderer.xr.addEventListener('sessionend', () => this.finish());
+    renderer.xr.setReferenceSpaceType('local'); if (LITE) { renderer.xr.setFramebufferScaleFactor?.(.85); renderer.xr.setFoveation?.(1); } renderer.xr.addEventListener('sessionstart', () => this.begin()); renderer.xr.addEventListener('sessionend', () => this.finish());
   }
   static async ready() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
   async enter() { // must be called straight from a click

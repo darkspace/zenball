@@ -1,6 +1,7 @@
 // Stream, ripples and waterfall. The bed is a Cycles render refracted by the surface; ripples are a small GPU wave simulation.
 import * as THREE from 'three';
 import { U, tex, lit } from './materials.js';
+import { LITE } from './lite.js';
 import L from './layout.json' with { type: 'json' };
 
 const X0 = -2.45, X1 = 1.75, Y0 = -10.4, Y1 = 5.8;      // must match blender/bed.py
@@ -33,26 +34,29 @@ export function makeWater(renderer, scene) {
       vec4 koi(vec2 p){ vec4 o = vec4(0.); for(int i=0;i<5;i++){ float fi=float(i); vec2 d = p-uKoi[i].xy; if(dot(d,d)>.3) continue; float c=cos(uKoi[i].z), s=sin(uKoi[i].z); vec2 q = vec2(d.x*c+d.y*s, -d.x*s+d.y*c)/.36; q.y += sin(q.x*3.2 + uTime*6.+fi*2.)*.10*(.55-q.x*.6);
           float w = .20*sqrt(max(0.,1.-pow(abs(q.x-.15)/.82,2.2)))*(q.x<0.?mix(1.,.55,-q.x/.7):1.); float body = smoothstep(.02,-.02,abs(q.y)-w); float tl = smoothstep(.02,-.03,abs(q.y)-(-q.x-.55)*.55)*step(q.x,-.55)*step(-1.05,q.x); float fin = smoothstep(.03,-.03,length((q-vec2(.28,sign(q.y)*.24))*vec2(1.,1.5))-.13);
           float a = max(body, max(tl,fin)*.7); float n = texture2D(tFoam, q*.13+fi*.31).g; vec3 cc = mix(vec3(.93,.88,.80), fi<1.5||fi>3.5?vec3(.90,.20,.035):vec3(.95,.52,.08), smoothstep(.42,.56,n+(fi==2.?.25:0.))); if(fi==3.) cc = mix(cc, vec3(.05,.05,.06), smoothstep(.62,.68,texture2D(tFoam,q*.21).g)); cc *= .75+.45*smoothstep(.22,0.,abs(q.y)); o = mix(o, vec4(cc,1.), a); } return o; }
+      float koiA(vec2 p){ float o = 0.; for(int i=0;i<5;i++){ float fi=float(i); vec2 d = p-uKoi[i].xy; if(dot(d,d)>.3) continue; float c=cos(uKoi[i].z), s=sin(uKoi[i].z); vec2 q = vec2(d.x*c+d.y*s, -d.x*s+d.y*c)/.36; q.y += sin(q.x*3.2 + uTime*6.+fi*2.)*.10*(.55-q.x*.6);
+          float w = .20*sqrt(max(0.,1.-pow(abs(q.x-.15)/.82,2.2)))*(q.x<0.?mix(1.,.55,-q.x/.7):1.); float body = smoothstep(.02,-.02,abs(q.y)-w); float tl = smoothstep(.02,-.03,abs(q.y)-(-q.x-.55)*.55)*step(q.x,-.55)*step(-1.05,q.x); float fin = smoothstep(.03,-.03,length((q-vec2(.28,sign(q.y)*.24))*vec2(1.,1.5))-.13);
+          o = max(o, max(body, max(tl,fin)*.7)); } return o; }
       float koiHalo(vec2 p){ float h = 0.; for(int i=0;i<5;i++){ vec2 d = p-uKoi[i].xy; h += exp(-dot(d,d)*9.)*(.88+.12*sin(uTime*1.1+float(i)*2.)); } return h; } // light the fish give to the water round them at night`,
     map: /* glsl */`
-      { vec2 p = vec2(vWP.x, -vWP.z); float sd = (.5 - texture2D(tM, pfUV(vWP)).r)*2.; float ins = -sd; float shore = smoothstep(-.012,.03,ins); wD = smoothstep(0.,.5,ins); float t = uTime;
-        float rush = exp(-max(5.25-p.y,0.)*1.1); float sp = mix(.16,.62,wD)*(1.+rush); vec2 dir = vec2(sin(p.y*.9+1.)*.16, -1.); vec2 q = p; vec2 w = vec2(sin(p.y*2.3)*.03,0.);
+      { vec2 p = vec2(vWP.x, -vWP.z); float sd = (.5 - texture2D(tM, pfUV(vWP)).r)*2.; float ins = -sd; float shore = smoothstep(-.012,.03,ins); if (shore < .001) discard; wD = smoothstep(0.,.5,ins); float t = uTime;
+        float rush = exp(-max(5.25-p.y,0.)*1.1); float sp = mix(.16,.62,wD)*(1.+rush); vec2 dir = vec2(sin(p.y*.9+1.)*.16, -1.); vec2 q = p;
         float a = fract(t*.42), b = fract(t*.42+.5); float k = abs(a*2.-1.); vec2 fa = q-dir*sp*a*2.2, fb = q-dir*sp*b*2.2+.37;
-        vec2 n1 = mix(texture2D(tN,fa*vec2(.42,.30)).xy, texture2D(tN,fb*vec2(.42,.30)).xy, k)*2.-1.; vec2 n2 = mix(texture2D(tN,fa*vec2(1.25,.8)+.5).xy, texture2D(tN,fb*vec2(1.25,.8)+.5).xy, k)*2.-1.;
-        vec2 ru = bedUV(p); vec2 e = vec2(1./192.,1./740.); float h0 = texture2D(tRip,ru).x; vec2 rg = vec2(texture2D(tRip,ru+vec2(e.x,0.)).x-texture2D(tRip,ru-vec2(e.x,0.)).x, texture2D(tRip,ru+vec2(0.,e.y)).x-texture2D(tRip,ru-vec2(0.,e.y)).x);
-        vec2 g = (n1*.62+n2*.38)*mix(.07,.15,wD)*(1.+rush*1.6) - rg*2.6; wN = normalize(vec3(g.x, 1., -g.y));
+        vec2 n1 = mix(texture2D(tN,fa*vec2(.42,.30)).xy, texture2D(tN,fb*vec2(.42,.30)).xy, k)*2.-1.; ${LITE ? 'vec2 nn = n1;' : 'vec2 n2 = mix(texture2D(tN,fa*vec2(1.25,.8)+.5).xy, texture2D(tN,fb*vec2(1.25,.8)+.5).xy, k)*2.-1.; vec2 nn = n1*.62+n2*.38;'}
+        vec2 ru = bedUV(p); vec2 e = vec2(1./192.,1./740.); float h0 = texture2D(tRip,ru).x; vec2 rg = vec2(texture2D(tRip,ru+vec2(e.x,0.)).x-h0, texture2D(tRip,ru+vec2(0.,e.y)).x-h0)*2.;
+        vec2 g = nn*mix(.07,.15,wD)*(1.+rush*1.6) - rg*2.6; wN = normalize(vec3(g.x, 1., -g.y));
         vec3 V = normalize(cameraPosition - vWP); float depth = .07 + .42*wD; vec2 off = -V.xz/max(V.y,.3)*depth*.62; vec2 bp = p + vec2(off.x,-off.y) + g*(.10+.35*depth);
         vec3 bed = texture2D(tBed, bedUV(bp)).rgb; float lum = dot(bed, vec3(.3,.5,.2)); bed = mix(vec3(lum), bed, .5)*vec3(1.02,1.02,.92);
-        vec4 kf = koi(bp + g*.05); vec4 ks = koi(bp + vec2(-.10,.12)); bed *= 1.-.45*ks.a; bed = mix(bed, kf.rgb*.8, kf.a*.92);
+        vec4 kf = koi(bp + g*.05); bed *= 1.-.45*koiA(bp + vec2(-.10,.12)); bed = mix(bed, kf.rgb*.8, kf.a*.92);
         float ca = texture2D(uCaustic, bp*.42+g*.3+vec2(t*.012,-t*.03)).r * texture2D(uCaustic, bp*.33-g*.2+vec2(-t*.017,t*.021)+.3).r; bed *= .42 + ca*1.35;
         vec3 absorb = exp(-depth*vec3(2.7,.85,.95)); vec3 deep = vec3(.010,.072,.074); vec3 col = bed*absorb + deep*(1.-absorb.r)*1.05;
-        float f1 = mix(texture2D(tFoam, fa*vec2(.55,.34)).b, texture2D(tFoam, fb*vec2(.55,.34)).b, k), f2 = mix(texture2D(tFoam, fa*vec2(1.3,.9)).b, texture2D(tFoam, fb*vec2(1.3,.9)).b, k);
+        float f1 = mix(texture2D(tFoam, fa*vec2(.55,.34)).b, texture2D(tFoam, fb*vec2(.55,.34)).b, k); ${LITE ? 'float fm = f1*1.12;' : 'float f2 = mix(texture2D(tFoam, fa*vec2(1.3,.9)).b, texture2D(tFoam, fb*vec2(1.3,.9)).b, k); float fm = f1*.75+f2*.45;'}
         float fall = smoothstep(.72,0.,abs(p.y-5.12-.06*sin(p.x*9.+t*2.)))*smoothstep(1.15,.8,abs(p.x+.35)); float trail = exp(-max(5.1-p.y,0.)*1.25)*.62; float bank = smoothstep(.13,.02,ins)*.33;
-        wFoam = clamp(smoothstep(.42,.78, f1*.75+f2*.45 + fall*.85 + trail*.55 + bank*.5 - .32), 0., 1.)*clamp(fall*1.4+trail+bank+abs(h0)*.5,0.,1.); wFoam = max(wFoam, smoothstep(.10,.30,length(rg))*.35);
+        wFoam = clamp(smoothstep(.42,.78, fm + fall*.85 + trail*.55 + bank*.5 - .32), 0., 1.)*clamp(fall*1.4+trail+bank+abs(h0)*.5,0.,1.); wFoam = max(wFoam, smoothstep(.10,.30,length(rg))*.35);
         col = mix(col, vec3(.86,.92,.90), wFoam*.88);
-        vec2 pp = p - vec2(${L.pool.x},${L.pool.y}); float pr = length(pp), an = atan(pp.y,pp.x); float sw = smoothstep(${(L.pool.r + .06).toFixed(2)}, ${(L.pool.r - .14).toFixed(2)}, pr); col = mix(col, vec3(.004,.03,.034), sw*.85); float spiral = smoothstep(.55,.95, sin(an*2.+pr*16.-t*5.)*.5+.5)*smoothstep(.6,.34,pr)*smoothstep(.06,.2,pr); col += vec3(.45,.62,.58)*spiral*.28;
-        vec2 dv = p - vec2(${L.drain.x},${L.drain.y}); float dr = length(dv), da = atan(dv.y,dv.x), R = ${L.drain.r.toFixed(2)}; float hole = smoothstep(R*1.12, R*.42, dr); col = mix(col, vec3(.004,.03,.034), hole*.94); // the drain: a whirlpool that pulls foam in from the stream
-        float tw = log(dr+.04)*4.6+t*3.4, frz = texture2D(tFoam, vec2(da*.4775+tw*.16, dr*1.5+t*.22)).b; float arm = smoothstep(.30,1., sin(da*3.+tw)*.5+.5)*.8 + smoothstep(.72,1., sin(da*2.+tw*1.5+1.7)*.5+.5)*.5; arm *= smoothstep(R*1.7,R*.9,dr)*smoothstep(R*.26,R*.80,dr)*smoothstep(.12,.62,frz+.12); col = mix(col, vec3(.62,.80,.76), min(arm,1.)*.52);
+        vec2 pp = p - vec2(${L.pool.x},${L.pool.y}); float pr = length(pp); float sw = smoothstep(${(L.pool.r + .06).toFixed(2)}, ${(L.pool.r - .14).toFixed(2)}, pr); col = mix(col, vec3(.004,.03,.034), sw*.85); if (pr < .65) { float an = atan(pp.y,pp.x), spiral = smoothstep(.55,.95, sin(an*2.+pr*16.-t*5.)*.5+.5)*smoothstep(.6,.34,pr)*smoothstep(.06,.2,pr); col += vec3(.45,.62,.58)*spiral*.28; }
+        vec2 dv = p - vec2(${L.drain.x},${L.drain.y}); float dr = length(dv), R = ${L.drain.r.toFixed(2)}; float hole = smoothstep(R*1.12, R*.42, dr); col = mix(col, vec3(.004,.03,.034), hole*.94); // the drain: a whirlpool that pulls foam in from the stream
+        if (dr < R*1.75) { float da = atan(dv.y,dv.x), tw = log(dr+.04)*4.6+t*3.4, frz = texture2D(tFoam, vec2(da*.4775+tw*.16, dr*1.5+t*.22)).b; float arm = smoothstep(.30,1., sin(da*3.+tw)*.5+.5)*.8 + smoothstep(.72,1., sin(da*2.+tw*1.5+1.7)*.5+.5)*.5; arm *= smoothstep(R*1.7,R*.9,dr)*smoothstep(R*.26,R*.80,dr)*smoothstep(.12,.62,frz+.12); col = mix(col, vec3(.62,.80,.76), min(arm,1.)*.52); }
         diffuseColor.rgb = col; diffuseColor.a = shore*mix(.86,1.,wD);
         if(uKoiGlow > .001) totalEmissiveRadiance += uKoiGlow*(1.-.6*wFoam)*(1.-hole)*shore*(kf.rgb*vec3(1.,.72,.44)*kf.a*.36 + vec3(1.,.50,.20)*koiHalo(bp)*.11);
         totalEmissiveRadiance += uPool*vec3(1.,.62,.22)*(smoothstep(.10,0.,abs(pr-${(L.pool.r + .05).toFixed(2)}))*1.5 + sw*.5)*(.75+.25*sin(t*4.)); }`,

@@ -1,6 +1,7 @@
 // Butterflies with simple minds, drifting petals, fireflies, mist and spray.
 import * as THREE from 'three';
 import { U, tex } from './materials.js';
+import { LITE } from './lite.js';
 import L from './layout.json' with { type: 'json' };
 const V = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -48,7 +49,7 @@ export class Butterflies {
 const softTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 export { softTex };
 
-export function makePetals(scene, n = 130) {
+export function makePetals(scene, n = LITE ? 70 : 130) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.5, .34, .1, -.05, .16, .04, .5, -.16, .04, .5, -.34, .1, -.05], 3)); g.setIndex([0, 4, 1, 4, 3, 1, 3, 2, 1]); const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('seed', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, uKey: { value: new THREE.Color() } }, vertexShader: /* glsl */`attribute vec4 seed; uniform float uTime; varying float vL; varying float vT;
     mat3 rot(vec3 a){ vec3 s=sin(a), c=cos(a); return mat3(c.z,s.z,0.,-s.z,c.z,0.,0.,0.,1.)*mat3(c.y,0.,-s.y,0.,1.,0.,s.y,0.,c.y)*mat3(1.,0.,0.,0.,c.x,s.x,0.,-s.x,c.x); }
@@ -60,23 +61,23 @@ export function makePetals(scene, n = 130) {
 }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); return m;
 }
-export function makeFireflies(scene, n = 70) {
+export function makeFireflies(scene, n = LITE ? 40 : 70) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = rnd(-4.8, 4.8); p[i * 3 + 1] = rnd(.5, 2.8); p[i * 3 + 2] = rnd(-9, 9); s[i] = Math.random(); } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('seed', new THREE.BufferAttribute(s, 1));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uAmt: { value: 0 }, uPx: { value: 1 } }, vertexShader: 'attribute float seed; uniform float uTime,uPx; varying float vA; void main(){ vec3 p = position; float t = uTime*.35+seed*50.; p += vec3(sin(t*1.3)+sin(t*2.1+seed*9.), .5*sin(t*1.7+seed*4.), cos(t*1.1)+sin(t*1.9))*.7; vA = pow(max(0.,sin(uTime*(.7+seed)+seed*40.)),3.); vec4 v = viewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; gl_PointSize = uPx*150./-v.z; }', fragmentShader: `uniform float uAmt; varying float vA; void main(){ float r = length(gl_PointCoord-.5)*2.; float a = exp(-r*r*18.)*2.5+exp(-r*r*4.)*.22*(1.-smoothstep(.8,1.,r)); gl_FragColor = vec4(vec3(.85,1.,.35)*a*vA*uAmt, 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); return m;
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; scene.add(pts); m.pts = pts; return m;
 }
 export function makeMist(scene) {
-  const grp = new THREE.Group(), mats = []; const place = [[5.15, .15, 1.0, 9], [6.2, 1.05, .8, 5], [7.05, 2.1, .6, 4], [4.6, .1, 1.2, 4]];
-  for (const [y, h, w, n] of place) for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, opacity: .1 }); const s = new THREE.Sprite(m); s.userData = { x: L.cx + rnd(-w, w), y: h, z: -y + rnd(-.1, .25), ph: Math.random(), sp: rnd(.12, .22), s: rnd(.7, 1.3) }; s.renderOrder = 5; grp.add(s); mats.push(m); }
+  const grp = new THREE.Group(), mats = []; const place = LITE ? [[5.15, .15, 1.0, 5], [6.2, 1.05, .8, 3], [7.05, 2.1, .6, 2], [4.6, .1, 1.2, 2]] : [[5.15, .15, 1.0, 9], [6.2, 1.05, .8, 5], [7.05, 2.1, .6, 4], [4.6, .1, 1.2, 4]];
+  for (const [y, h, w, n] of place) for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, opacity: .1 }); const s = new THREE.Sprite(m); s.userData = { x: L.cx + rnd(-w, w), y: h, z: -y + rnd(-.1, .25), ph: Math.random(), sp: rnd(.12, .22), s: rnd(.7, 1.3) * (LITE ? 1.15 : 1) }; s.renderOrder = 5; grp.add(s); mats.push(m); }
   scene.add(grp);
-  const n = 260, g = new THREE.BufferGeometry(), sd = new Float32Array(n * 4); for (let i = 0; i < sd.length; i++) sd[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('seed', new THREE.BufferAttribute(sd, 4));
+  const n = LITE ? 130 : 260, g = new THREE.BufferGeometry(), sd = new Float32Array(n * 4); for (let i = 0; i < sd.length; i++) sd[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('seed', new THREE.BufferAttribute(sd, 4));
   const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, uKey: { value: new THREE.Color() }, uPx: { value: 1 } }, vertexShader: 'attribute vec4 seed; uniform float uTime,uPx; varying float vA; void main(){ float t = fract(uTime*(.9+seed.x*.6)+seed.y*9.); float tier = floor(seed.z*3.); vec3 o = tier<.5?vec3(0.,.02,-5.2):tier<1.5?vec3(0.,.98,-6.15):vec3(0.,2.02,-7.05); float w = tier<.5?.9:tier<1.5?.7:.5; vec3 v = vec3((seed.x-.5)*1.2, 1.2+seed.w*1.3, .35+seed.y*.7); vec3 p = o+vec3(-.35+(seed.w*2.-1.)*w,0.,0.)+v*t*.55+vec3(0.,-2.6*t*t*.55,0.); vA = 1.-t; vec4 q = viewMatrix*vec4(p,1.); gl_Position = projectionMatrix*q; gl_PointSize = uPx*(10.+seed.x*16.)/-q.z*2.; }', fragmentShader: `uniform vec3 uSky,uKey; varying float vA; void main(){ float r = length(gl_PointCoord-.5)*2.; if(r>1.) discard; gl_FragColor = vec4((uSky+uKey*.5)*1.1, vA*.55*(1.-r));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
   const pts = new THREE.Points(g, pm); pts.frustumCulled = false; pts.renderOrder = 4; scene.add(pts);
-  return { pm, update(t, col) { for (const s of grp.children) { const u = s.userData, k = (t * u.sp + u.ph) % 1; s.position.set(u.x + Math.sin(t * .4 + u.ph * 9) * .15, u.y + k * .75, u.z + k * .5); s.scale.setScalar(u.s * (.45 + k * 1.1)); s.material.opacity = Math.sin(k * Math.PI) * .13; s.material.color.copy(col); } } };
+  return { pm, update(t, col) { for (const s of grp.children) { const u = s.userData, k = (t * u.sp + u.ph) % 1; s.position.set(u.x + Math.sin(t * .4 + u.ph * 9) * .15, u.y + k * .75, u.z + k * .5); s.scale.setScalar(u.s * (.45 + k * 1.1)); s.material.opacity = Math.sin(k * Math.PI) * (LITE ? .15 : .13); s.material.color.copy(col); } } };
 }

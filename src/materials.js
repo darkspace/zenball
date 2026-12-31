@@ -31,10 +31,16 @@ varying float vLayer; varying float vFuzz;
 const FHEAD = /* glsl */`
 uniform float uTime, uPulse; uniform vec3 uSky, uGlow, uEnv; uniform sampler2D uLM, uCaustic; varying vec4 vBake; varying vec3 vWP; varying vec3 vWN;
 #ifdef TRI
-uniform sampler2D tC, tN; uniform float uTri, uTriN;
+uniform sampler2D tC; uniform float uTri;
+#endif
+#ifdef TRI_N
+uniform sampler2D tN; uniform float uTriN;
 #endif
 #ifdef SHELL
 uniform sampler2D tFuzz; varying float vLayer; varying float vFuzz;
+#ifndef TRI
+uniform sampler2D tC;
+#endif
 #endif
 vec2 pfUV(vec3 p){ return vec2(p.x/10.+.5, -p.z/20.+.5); }
 vec4 pfBake(vec3 p){ vec4 l = texture2D(uLM, pfUV(p)); return vec4(l.r, l.g, 0., 1.); }
@@ -63,9 +69,10 @@ const NOISE_TRI = /* glsl */`
 vec3 tw = pow(abs(normalize(vWN)), vec3(4.)); tw /= tw.x+tw.y+tw.z; vec3 tp = vWP*uTri;
 `;
 export function lit(m, o = {}) {
-  m.defines = { ...(m.defines || {}), ...(o.tri ? { TRI: 1 } : {}), ...(o.sway ? { SWAY: 1 } : {}), ...(o.shell ? { SHELL: 1, SHELLS: o.shell.toFixed(1) } : {}), ...(o.noBake ? { NO_BAKE: 1 } : {}) };
+  const triN = o.tri && o.normal !== 0;
+  m.defines = { ...(m.defines || {}), ...(o.tri ? { TRI: 1 } : {}), ...(triN ? { TRI_N: 1 } : {}), ...(o.sway ? { SWAY: 1 } : {}), ...(o.shell ? { SHELL: 1, SHELLS: o.shell.toFixed(1) } : {}), ...(o.noBake ? { NO_BAKE: 1 } : {}) };
   m.customProgramCacheKey = () => JSON.stringify([m.defines, o.key || '']);
-  const own = { ...(o.tri ? { tC: { value: tex[o.tri + '_c'] }, tN: { value: tex[o.tri + '_n'] }, uTri: { value: o.scale || .4 }, uTriN: { value: o.normal ?? 1 } } : {}), ...(o.shell ? { tFuzz: { value: tex.fuzz } } : {}), ...(o.uniforms || {}) };
+  const own = { ...(o.tri ? { tC: { value: tex[o.tri + '_c'] }, ...(triN ? { tN: { value: tex[o.tri + '_n'] }, uTriN: { value: o.normal ?? 1 } } : {}), uTri: { value: o.scale || .4 } } : {}), ...(o.shell ? { tFuzz: { value: tex.fuzz }, tC: { value: tex.moss_c } } : {}), ...(o.uniforms || {}) };
   m.userData.uniforms = own;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, own);
@@ -75,10 +82,11 @@ export function lit(m, o = {}) {
     let mapC = '#include <map_fragment>\n';
     if (o.tri) mapC += NOISE_TRI + `vec3 tcol = texture2D(tC,tp.zy).rgb*tw.x + texture2D(tC,tp.xz).rgb*tw.y + texture2D(tC,tp.xy).rgb*tw.z; diffuseColor.rgb *= tcol*1.15;\n`;
     if (o.shell) mapC += /* glsl */`
-      vec3 fz = texture2D(tFuzz, vWP.xz*.42).rgb; float fh = mix(fz.r, fz.g, .45)*(.72+.5*fz.b); if (vFuzz < .05 || fh*1.18 < vLayer*(.55+.45*vLayer)+.02) discard;
+      if (vFuzz < .05) discard;
+      vec3 fz = texture2D(tFuzz, vWP.xz*.42).rgb; float fh = mix(fz.r, fz.g, .45)*(.72+.5*fz.b); if (fh*1.18 < vLayer*(.55+.45*vLayer)+.02) discard;
       vec3 mc = texture2D(tC, vWP.xz*.21+.3).rgb; diffuseColor.rgb = vColor.rgb*mix(mc*.42, mc*vec3(1.35,1.3,1.05), vLayer*vLayer)*(.8+.5*fz.b);\n`;
     f = f.replace('#include <map_fragment>', mapC + (o.map || ''));
-    if (o.tri) f = f.replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+    if (triN) f = f.replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
       { vec3 nx = texture2D(tN,tp.zy).xyz*2.-1., ny = texture2D(tN,tp.xz).xyz*2.-1., nz = texture2D(tN,tp.xy).xyz*2.-1.; vec3 wn = normalize(vWN);
         vec3 b = vec3(0.,nx.y,nx.x)*tw.x + vec3(ny.x,0.,ny.y)*tw.y + vec3(nz.x,nz.y,0.)*tw.z; wn = normalize(wn + b*uTriN); normal = normalize((viewMatrix*vec4(wn,0.)).xyz); }`);
     if (o.normal2) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal2);
@@ -97,9 +105,9 @@ export function makeMaterials(shells) {
   const M = {}; const v2 = (x) => new THREE.Vector2(x, x);
   M.rock = lit(std({ roughness: .82 }), { tri: 'rock', scale: .42, normal: .85, env: .8 });
   M.granite = lit(std({ roughness: .88 }), { tri: 'rock', scale: .9, normal: .8, env: .6 });
-  M.bark = lit(std({ roughness: .95 }), { tri: 'rock', scale: 1.2, normal: 1.2, env: .5 });
-  M.moss = lit(std({ roughness: 1 }), { tri: 'moss', scale: .30, normal: .8, env: .25 });
-  M.shell = lit(std({ roughness: 1 }), { tri: 'moss', scale: .3, normal: 0, shell: shells, env: .15 });
+  M.bark = lit(std({ roughness: .95 }), { tri: 'rock', scale: 1.2, normal: LITE ? 0 : 1.2, env: .5 });
+  M.moss = lit(std({ roughness: 1 }), { tri: 'moss', scale: .30, normal: LITE ? 0 : .8, env: .25 });
+  M.shell = lit(std({ roughness: 1 }), { shell: shells, env: .15 });
   M.bamboo = lit(std({ map: tex.bamboo_c, normalMap: tex.bamboo_n, normalScale: v2(.7), roughness: .38, side: THREE.DoubleSide }), { env: .9 });
   M.walnut = lit(std({ map: tex.walnut_c, normalMap: tex.walnut_n, normalScale: v2(.22), roughness: .5 }), { env: .5 });
   M.cypress = lit(std({ map: tex.cypress_c, normalMap: tex.cypress_n, normalScale: v2(.7), roughness: .6 }), { env: .6, map: 'diffuseColor.rgb *= 1.35;' });
