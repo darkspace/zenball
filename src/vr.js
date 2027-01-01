@@ -33,10 +33,10 @@ export class VR {
   leave() { return this.s?.end(); }
   begin() {
     this.on = true; this.placed = false; this.was = { near: this.camera.near, tone: this.r.toneMapping }; this.scene.add(this.rig); this.rig.add(this.camera); this.camera.near = .5; this.r.toneMapping = THREE.CustomToneMapping;
-    this.r.xr.getReferenceSpace()?.addEventListener?.('reset', () => { this.placed = false; }); if (!this.sign) this.makeSign(); this.sign.visible = true; if (!this.fpsMesh) this.makeFps(); this.camera.add(this.fpsMesh); this.fg.val = null; this.fpsMesh.visible = false; this.cb.start();
+    this.r.xr.getReferenceSpace()?.addEventListener?.('reset', () => { this.placed = false; }); if (!this.sign) this.makeSign(); this.sign.visible = true; this.cb.start();
   }
   finish() {
-    this.on = false; this.s = null; this.r.xr.enabled = false; this.camera.remove(this.fpsMesh); this.fpsMesh.visible = false; this.rig.remove(this.camera); this.scene.remove(this.rig); this.camera.near = this.was.near; this.r.toneMapping = this.was.tone; this.sign.visible = false; this.cb.end();
+    this.on = false; this.s = null; this.r.xr.enabled = false; this.rig.remove(this.camera); this.scene.remove(this.rig); this.camera.near = this.was.near; this.r.toneMapping = this.was.tone; this.sign.visible = false; this.cb.end();
   }
   recentre() { this.placed = false; }
   update(frame) { // every VR frame, before drawing
@@ -61,18 +61,6 @@ export class VR {
   say(big, small = '') {
     const g = this.sg, k = big + '|' + small; if (g.text === k) return; g.text = k; const x = g.x; x.clearRect(0, 0, 1536, 480); g.t.needsUpdate = true; this.sign.visible = !!big; if (!big) return;
     const rows = small ? small.split('\n') : [], h = 170 + rows.length * 96, top = 480 - h; x.fillStyle = 'rgba(16,22,14,.8)'; x.beginPath(); x.roundRect(8, top, 1520, h - 8, 60); x.fill(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff3d6'; x.font = '600 116px "Shippori Mincho",serif'; x.fillText(big, 768, top + 86, 1440); x.font = '600 80px "Shippori Mincho",serif'; x.fillStyle = '#eadfc0'; rows.forEach((r, k) => x.fillText(r, 768, top + 196 + k * 96, 1440));
-  }
-  makeFps() { // head-locked counter in the bottom-right corner of the view; eye layers only so reflection probes never see it
-    const c = document.createElement('canvas'); c.width = 256; c.height = 80; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const d = 1.1 * UNIT, m = new THREE.Mesh(new THREE.PlaneGeometry(.15 * d, .047 * d), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    m.position.set(.36 * d, -.32 * d, -d); m.lookAt(0, 0, 0); m.renderOrder = 10; m.frustumCulled = false; m.layers.set(1); m.layers.enable(2);
-    this.fpsMesh = m; this.fg = { c, t, x: c.getContext('2d'), val: null };
-  }
-  setFps(n) {
-    const g = this.fg; if (!g || g.val === n) return; g.val = n; const x = g.x; x.clearRect(0, 0, 256, 80);
-    x.fillStyle = 'rgba(12,18,11,.55)'; x.beginPath(); x.roundRect(6, 6, 244, 68, 22); x.fill();
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f3e7cc'; x.font = '600 42px "Shippori Mincho",serif'; x.fillText(n + ' fps', 128, 42);
-    g.t.needsUpdate = true; this.fpsMesh.visible = true;
   }
 }
 // VR draws straight to the headset, without the screen version's finishing passes, so their colour grade goes into the tone mapping (the glow and the darkened corners are left out).

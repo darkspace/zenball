@@ -12,7 +12,7 @@ if (gl2) { const get = gl2.getContextAttributes.bind(gl2); gl2.getContextAttribu
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), ...(gl2 && { context: gl2 }), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 1, 120), table = new Table(), sound = new Sound(), life = new Life(sound);
-const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(-7.5, 17, -8.5); key.target.position.set(0, 0, 0); key.castShadow = true; Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 }); key.shadow.mapSize.set(LITE ? 2048 : 4096, LITE ? 2048 : 4096); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 2.2; key.shadow.autoUpdate = false; scene.add(key, key.target);
+const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(-7.5, 17, -8.5); key.target.position.set(0, 0, 0); key.castShadow = true; Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 }); key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .025; key.shadow.radius = 2.2; key.shadow.autoUpdate = false; scene.add(key, key.target);
 
 // ---------- pace: slows the whole table together (ball, flippers, launch, timers), so every shot still goes where it always did ----------
 const PACES = [{ name: 'Drifting Petal', k: .5 }, { name: 'Winding Stream', k: .72 }, { name: 'Waterfall', k: 1 }]; let paceI = Math.max(0, Math.min(2, Math.floor(+(q.get('pace') ?? localStorage.getItem('zenball.pace') ?? 1)))) || 0, pace = PACES[paceI].k, tip = '';
@@ -42,10 +42,10 @@ function build(root) {
   const meshes = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isMesh) meshes.push(o); G[o.name] = o; });
   for (const o of meshes) {
     const uv = o.geometry.attributes.uv; if (uv && !uv.done) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); uv.done = true; } // glTF v runs down, our textures run up
-    o.material = M[matOf(o.name)] || o.material; o.receiveShadow = !LITE || !/^static_(leaf|petal)/.test(o.name); o.castShadow = !/^(playfield|static_moss|waterfall|mural|backglass|flipper|plunger|spring|lotus|static_brass_x)/.test(o.name) && !/glow/.test(o.name); if (!/^(flipper|plunger|spring|wheel|shishi|kicker|tile|lantern|lotus)/.test(o.name)) { o.matrixAutoUpdate = false; }
+    o.material = M[matOf(o.name)] || o.material; o.receiveShadow = !/^static_(leaf|petal)/.test(o.name); o.castShadow = !/^(playfield|static_moss|waterfall|mural|backglass|flipper|plunger|spring|lotus|static_brass_x)/.test(o.name) && !/glow/.test(o.name); if (!/^(flipper|plunger|spring|wheel|shishi|kicker|tile|lantern|lotus)/.test(o.name)) { o.matrixAutoUpdate = false; }
   }
   scene.add(root);
-  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = !LITE; scene.add(sh); fx.moss = sh;
+  const mo = G.static_moss, sh = new THREE.InstancedMesh(mo.geometry, M.shell, SH); const I = new THREE.Matrix4(); for (let i = 0; i < SH; i++) sh.setMatrixAt(i, I); sh.matrixAutoUpdate = false; sh.matrix.copy(mo.matrixWorld); sh.matrixWorld.copy(mo.matrixWorld); sh.frustumCulled = false; sh.receiveShadow = false; scene.add(sh); fx.moss = sh;
   water = makeWater(renderer, scene); fx.falls = makeFalls(G.waterfall); fx.petals = makePetals(scene); fx.fire = makeFireflies(scene); fx.mist = makeMist(scene);
   G.mural.material = new THREE.MeshBasicMaterial({ map: tex.mural }); makeGlass();
   L.lanterns.forEach((l) => { const g = G['lantern_glow_' + l.id]; g.material = new THREE.MeshBasicMaterial({ color: 0xffffff }); const p = new THREE.PointLight(0xffa04a, 0, 5, 1.8); p.position.copy(at(l.x, l.y, .75)); scene.add(p); fx['L' + l.id] = { g, p, flash: 0, body: G['lantern_' + l.id] }; });
@@ -76,7 +76,7 @@ function skybox() { // a lake garden all the way round, out of focus (blender/sk
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }); // falls away to dark underneath, so the table and the score stand out
-  fx.sky = new THREE.Mesh(new THREE.SphereGeometry(1, LITE ? 24 : 48, LITE ? 16 : 32), m); fx.sky.frustumCulled = false; fx.sky.renderOrder = 1; scene.add(fx.sky); }
+  fx.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), m); fx.sky.frustumCulled = false; fx.sky.renderOrder = 1; scene.add(fx.sky); }
 
 // ---------- backglass with title and seven-segment score ----------
 function makeGlass() {
@@ -116,13 +116,13 @@ function makeInserts() {
 // ---------- chrome balls: cube-map probes + analytic floor reflection ----------
 const PR = [[-2.6, -5.2], [2, -5.2], [-.35, -8.2], [-.35, -3], [-2.2, .4], [1.6, .6], [-.35, 3.3], [4.4, -3.5], [-3.6, 4], [2.6, 5.4]]; let probeRT = [], probing = -1; const probeCam = new THREE.CubeCamera(.15, 60, new THREE.WebGLCubeRenderTarget(16)), probeAt = (i) => at(...PR[i], i > 7 ? 1.6 : .45);
 function probes() { const cam = probeCam; const hide = ballMeshes.map((b) => b.g); hide.forEach((o) => (o.visible = false)); const sm = renderer.shadowMap.needsUpdate; key.shadow.needsUpdate = true; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-  PR.forEach((_, i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(LITE ? 64 : 128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(probeAt(i)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
+  PR.forEach((_, i) => { probeRT[i] ||= new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cam.renderTarget = probeRT[i]; cam.position.copy(probeAt(i)); cam.update(renderer, scene); }); renderer.toneMapping = tm; }
 function probeStep() { // when the light changes: one side of one probe each frame, so that play never halts for it
-  const i = Math.floor(probing / 6), side = probing % 6, rt = probeRT[i], old = renderer.getRenderTarget(), xr = renderer.xr.enabled, hide = [...ballMeshes.flatMap((b) => [b.g, b.s]), ...(LITE ? [fx.moss, G.static_leaf, G.static_petal] : [])].filter((o) => o.visible); hide.forEach((o) => (o.visible = false));
+  const i = Math.floor(probing / 6), side = probing % 6, rt = probeRT[i], old = renderer.getRenderTarget(), xr = renderer.xr.enabled, hide = [...ballMeshes.flatMap((b) => [b.g, b.s]), fx.moss, G.static_leaf, G.static_petal].filter((o) => o.visible); hide.forEach((o) => (o.visible = false));
   probeCam.position.copy(probeAt(i)); probeCam.updateMatrixWorld(true); renderer.xr.enabled = false; rt.texture.generateMipmaps = side === 5; renderer.setRenderTarget(rt, side); renderer.render(scene, probeCam.children[side]); renderer.setRenderTarget(old); rt.texture.generateMipmaps = true; renderer.xr.enabled = xr; hide.forEach((o) => (o.visible = true)); if (++probing >= PR.length * 6) probing = -1;
 }
 function makeBalls() {
-  const geo = new THREE.SphereGeometry(L.ballR, LITE ? 28 : 48, LITE ? 20 : 32), sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const geo = new THREE.SphereGeometry(L.ballR, 28, 20), sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   for (let i = 0; i < 3; i++) {
     const m = new THREE.ShaderMaterial({ uniforms: { ...U, eA: { value: null }, eB: { value: null }, uMix: { value: 0 }, tPF: { value: tex.playfield_c }, tPM: { value: tex.playfield_m }, uC: { value: new V() }, uKeyC: { value: new THREE.Color() }, uKeyD: { value: key.position.clone().normalize() } }, vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: /* glsl */`uniform samplerCube eA, eB; uniform float uMix; uniform sampler2D tPF, tPM, uLM; uniform vec3 uC, uKeyC, uKeyD, uSky, uGlow; varying vec3 vN; varying vec3 vP;
@@ -155,7 +155,7 @@ function composer() {
 }
 
 // ---------- camera ----------
-const VIEWS = [{ name: 'Table view', pitch: 43, fov: 45, top: 6.7 }, { name: 'Following the ball', follow: true, pitch: 43, fov: 45, top: 6.2 }, { name: 'Low view', score: true, pitch: 23, fov: 50, top: 7.4 }]; let devcam = null; const cam = { d: 30, up: 0, tx: 0, tz: 0 }; const look = new V(), camP = new V(), fLook = new V(), fPos = new V(), glide = { o: Array(7).fill(0), v: Array(7).fill(0), p: null, pv: Array(7).fill(0), go: false }, follow = new Follow(), flight = new Flight(); let viewT = 0, flyT = 0, fly = calm ? 0 : 1, onTitle = true; // the title screen flies; reduced-motion visitors get the still table
+const VIEWS = [{ name: 'Following the ball', follow: true, pitch: 43, fov: 45, top: 6.2 }, { name: 'Table view', pitch: 43, fov: 45, top: 6.7 }, { name: 'Low view', score: true, pitch: 23, fov: 50, top: 7.4 }]; let devcam = null; const cam = { d: 30, up: 0, tx: 0, tz: 0 }; const look = new V(), camP = new V(), fLook = new V(), fPos = new V(), glide = { o: Array(7).fill(0), v: Array(7).fill(0), p: null, pv: Array(7).fill(0), go: false }, follow = new Follow(), flight = new Flight(); let viewT = 0, flyT = 0, fly = calm ? 0 : 1, onTitle = true; // the title screen flies; reduced-motion visitors get the still table
 function fit() { // pull back until cabinet and score display are both in frame
   const v = VIEWS[view], a = innerWidth / innerHeight, port = a < .8; camera.fov = v.fov; camera.aspect = a; camera.updateProjectionMatrix(); const p = v.pitch * Math.PI / 180, th = Math.tan(v.fov * Math.PI / 360), dir = new V(0, Math.sin(p), Math.cos(p)), upv = new V(0, Math.cos(p), -Math.sin(p)); const pts = [[-5.3, .4, 10.3], [5.3, .4, 10.3], [-(port ? 5.2 : 6.0), v.top, -10.6], [port ? 5.2 : 6.0, v.top, -10.6]].map((q) => new V(...q)); let best = 60, off = 0;
   for (let d = 14; d < 70; d += .25) { let lo = -1e9, hi = 1e9, ok = true; for (const q of pts) { const dz = d - q.dot(dir), y = q.dot(upv), h = th * dz; if (dz < 1 || Math.abs(q.x) > h * a * .99) { ok = false; break; } lo = Math.max(lo, y - h); hi = Math.min(hi, y + h); } if (ok && lo <= hi) { best = d; off = (lo + hi) / 2; break; } } cam.d = best; cam.up = off; cam.dir = dir; cam.upv = upv;
@@ -281,7 +281,7 @@ function advance(dt) { table.update(dt); for (const e of table.drainEvents()) { 
 function frame(ts) {
   const raw = (ts - last) / 1000; const dt = Math.min(.05, Math.max(0, raw)); last = ts; const run = !paused; if (run) { clock += dt; U.uTime.value = clock; pace += (PACES[paceI].k - pace) * Math.min(1, dt * 5); if (charging) power = Math.min(1, power + dt * 1.05); else power *= Math.exp(-dt * 30); if (game.state === 'play' || game.state === 'bonus') { advance(dt * pace); game.tick(dt); } daylight(dt); animate(dt, clock); life.update(dt, hour); }
   if (run) { const x = renderer.xr.enabled; renderer.xr.enabled = false; water.update(dt); renderer.xr.enabled = x; } drawBalls(dt); drawHud(dt); if (vr.on) shake = 0; else { moveCam(dt); camera.updateMatrixWorld(); } sound.listen(camera.matrixWorld.elements); if (vr.on) renderer.render(scene, camera); else comp.render(dt); ft += (raw * 1000 - ft) * .05; // drop resolution if the GPU can't keep up
-  if (ready) { if (!fpsT || ts - fpsT > 2000) { fpsT = ts; fpsN = 0; } else if (++fpsN && ts - fpsT >= 500) { const v = Math.round(fpsN * 1000 / (ts - fpsT)); set('fps', v + ' fps'); if (vr.on) vr.setFps(v); fpsT = ts; fpsN = 0; } }
+  if (ready && !vr.on) { if (!fpsT || ts - fpsT > 2000) { fpsT = ts; fpsN = 0; } else if (++fpsN && ts - fpsT >= 500) { set('fps', Math.round(fpsN * 1000 / (ts - fpsT)) + ' fps'); fpsT = ts; fpsN = 0; } }
   if (ready && !vr.on && ++frames > 90 && document.visibilityState === 'visible' && !q.has('fixed')) { slow = ft > 20 ? slow + 1 : ft < 17.5 ? Math.max(0, slow - 1) : slow; if (slow > 60 && scale > .5) { scale *= .85; slow = 0; frames = 0; resize(); } }
 }
 renderer.setAnimationLoop((t, f) => { if (!ready) return; if (vr.on) { vrFrame(f); return frame(t); } pads.read(document.hasFocus() ? navigator.getGamepads?.() : []); frame(t); });

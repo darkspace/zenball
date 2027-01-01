@@ -18,7 +18,7 @@ The small version number at the bottom left is 1.(number of commits), so it goes
 `npm start` prints a Network address to open on any device on the same network. If ufw is on, allow it once: `sudo ufw allow from 192.168.0.0/24 to any port 5178 proto tcp` (use your own subnet).
 
 ## Controls
-Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ or Z nudge (up to 4 times in 2.5 seconds), C changes the view (table, follow the ball up close, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
+Left Shift or ← for the left flipper, right Shift or → for the right flipper, hold and release Space to launch, ↑ or Z nudge (up to 4 times in 2.5 seconds), C changes the view (follow the ball up close, table, low), S changes the speed, P pause, M mute. On touch: tap a side to flip, hold to launch, swipe up to nudge.
 
 With a game controller, press any button to wake it: shoulder buttons or triggers for the flippers, hold and release A (Cross) to launch, d-pad up to nudge, Y (Triangle) for the view, X (Square) for the speed, Start (Options) to pause. A also starts the game. Some browsers only allow controllers on https pages or localhost, so one may not work through the Network address.
 
@@ -49,7 +49,7 @@ Everything is synthesised in the browser and placed in 3D, so it is best on head
 ## Layout
 - `src/layout.json` is the single source for the table shape. Blender and the physics both read it, so rerun `npm run assets` after changing it.
 - `blender/slim.mjs` thins the finished garden for the browser, from about 611,000 triangles to 293,000, wherever the change is too small to see.
-- `src/lite.js` spots headsets that run the game themselves (Quest, Pico) and gives them thinner moss, simpler texture filtering, a steadier sound buffer and 72 pictures a second. Add `?lite` to the address to try it anywhere.
+- `src/lite.js` spots headsets that run the game themselves (Quest, Pico) and gives them thinner moss, simpler water, a steadier sound buffer, 0.85× VR resolution and 72 pictures a second. Add `?lite` to the address to try it anywhere.
 - `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art), skybox.py (the lake garden all around, as separate daylight and lantern-light panoramas). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
 - `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js (instruments and 3D placement), life.js (birds, crickets, wind, wings), main.js.
 
