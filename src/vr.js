@@ -21,22 +21,26 @@ export function vrPad(sources) { // both VR controllers as one ordinary gamepad,
 export class VR {
   constructor(renderer, scene, camera, on) { // on: { start, end, hide }
     Object.assign(this, { r: renderer, scene, camera, cb: on, on: false, placed: false }); this.rig = new THREE.Group(); this.hands = []; this.lens = 1;
-    renderer.xr.setReferenceSpaceType('local'); if (LITE) { renderer.xr.setFramebufferScaleFactor?.(.85); renderer.xr.setFoveation?.(1); } renderer.xr.addEventListener('sessionstart', () => this.begin()); renderer.xr.addEventListener('sessionend', () => this.finish());
+    renderer.xr.setReferenceSpaceType('local'); renderer.xr.setFramebufferScaleFactor?.(.8); renderer.xr.setFoveation?.(1); renderer.xr.addEventListener('sessionstart', () => this.begin()); renderer.xr.addEventListener('sessionend', () => this.finish());
   }
   static async ready() { try { return !!(await navigator.xr?.isSessionSupported('immersive-vr')); } catch { return false; } }
+  warm() { // pre-compile AgX + sRGB shaders asynchronously for VR's direct render target so the first XR frame never stalls
+    if (!this.warmed) { const old = this.r.getRenderTarget(); this.r.setRenderTarget(null); this.warmed = this.r.compileAsync(this.scene, this.camera).catch(() => {}); this.r.setRenderTarget(old); }
+    return this.warmed;
+  }
   async enter() { // must be called straight from a click
-    const s = await navigator.xr.requestSession('immersive-vr'); this.s = s; this.r.xr.enabled = true;
+    const s = await navigator.xr.requestSession('immersive-vr'); this.s = s;
     s.addEventListener('visibilitychange', () => { if (s.visibilityState !== 'visible') this.cb.hide(); });
     if (LITE) { const r = [...(s.supportedFrameRates || [])].filter((f) => f >= 72); if (r.length) s.updateTargetFrameRate?.(Math.min(...r))?.catch(() => {}); } // a steady 72 pictures a second beats an uneven 90
-    try { await this.r.xr.setSession(s); } catch (e) { this.r.xr.enabled = false; this.s = null; s.end().catch(() => {}); throw e; }
+    try { await this.warm(); this.r.xr.enabled = true; await this.r.xr.setSession(s); } catch (e) { this.r.xr.enabled = false; this.s = null; s.end().catch(() => {}); throw e; }
   }
   leave() { return this.s?.end(); }
   begin() {
-    this.on = true; this.placed = false; this.was = { near: this.camera.near, tone: this.r.toneMapping }; this.scene.add(this.rig); this.rig.add(this.camera); this.camera.near = .5; this.r.toneMapping = THREE.CustomToneMapping;
+    this.on = true; this.placed = false; this.was = this.camera.near; this.scene.add(this.rig); this.rig.add(this.camera); this.camera.near = .5;
     this.r.xr.getReferenceSpace()?.addEventListener?.('reset', () => { this.placed = false; }); if (!this.sign) this.makeSign(); this.sign.visible = true; this.cb.start();
   }
   finish() {
-    this.on = false; this.s = null; this.r.xr.enabled = false; this.rig.remove(this.camera); this.scene.remove(this.rig); this.camera.near = this.was.near; this.r.toneMapping = this.was.tone; this.sign.visible = false; this.cb.end();
+    this.on = false; this.s = null; this.r.xr.enabled = false; this.rig.remove(this.camera); this.scene.remove(this.rig); this.camera.near = this.was; this.sign.visible = false; this.cb.end();
   }
   recentre() { this.placed = false; }
   update(frame) { // every VR frame, before drawing
@@ -63,5 +67,3 @@ export class VR {
     const rows = small ? small.split('\n') : [], h = 170 + rows.length * 96, top = 480 - h; x.fillStyle = 'rgba(16,22,14,.8)'; x.beginPath(); x.roundRect(8, top, 1520, h - 8, 60); x.fill(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff3d6'; x.font = '600 116px "Shippori Mincho",serif'; x.fillText(big, 768, top + 86, 1440); x.font = '600 80px "Shippori Mincho",serif'; x.fillStyle = '#eadfc0'; rows.forEach((r, k) => x.fillText(r, 768, top + 196 + k * 96, 1440));
   }
 }
-// VR draws straight to the headset, without the screen version's finishing passes, so their colour grade goes into the tone mapping (the glow and the darkened corners are left out).
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\( vec3 color \) \{[^}]*\}/, 'vec3 CustomToneMapping( vec3 color ) { vec3 c = pow(max(AgXToneMapping(color), vec3(0.)), vec3(1./2.2)); c = clamp(mix(vec3(dot(c,vec3(.3,.59,.11))), c, 1.22), 0., 1.); c = mix(c, c*c*(3.-2.*c), .34); return pow(c, vec3(2.2)); }');

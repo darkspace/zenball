@@ -7,7 +7,8 @@ import { Table, LAYOUT as L } from './physics.js'; import { Game, HOURS } from '
 
 const $ = (id) => document.getElementById(id), V = THREE.Vector3, C = (r, g, b) => new THREE.Color(r, g, b), at = (x, y, h = 0) => new V(x, h, -y);
 const q = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gl2 = $('view').getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+const glOpts = { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+const gl2 = $('view').getContext('webgl2', { ...glOpts, xrCompatible: true }) || $('view').getContext('webgl2', glOpts);
 if (gl2) { const get = gl2.getContextAttributes.bind(gl2); gl2.getContextAttributes = () => ({ ...get(), antialias: true }); } // the page smooths edges in its own passes; three.js reads this only to decide whether a headset's picture gets smooth edges
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), ...(gl2 && { context: gl2 }), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22;
@@ -33,7 +34,7 @@ async function boot() {
   let n = 0; const total = 26, step = (t) => { n++; $('bar').style.width = Math.min(100, n / total * 100) + '%'; if (t) $('loadText').textContent = t; };
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const [glb] = await Promise.all([gl.loadAsync(import.meta.env.BASE_URL + 'assets/garden.glb').then((g) => (step('Filling the stream'), g)), loadTextures(() => step()), document.fonts.load('60px "Yuji Boku"', 'Zenball').then(() => step())]);
-  build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; sound.start(); /* music on the title screen: at once where the browser allows it, otherwise from the first click or key */ if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
+  build(glb.scene); $('loadText').textContent = 'Waking the butterflies'; await new Promise((r) => setTimeout(r, 30)); resize(); daylight(0, true); probes(); key.shadow.needsUpdate = true; frame(performance.now()); $('load').hidden = true; $('menu').hidden = false; $('cover').classList.add('title'); ready = true; document.body.dataset.ready = '1'; if (vrReady) vr.warm(); sound.start(); /* music on the title screen: at once where the browser allows it, otherwise from the first click or key */ if (q.has('play')) { $('cover').style.display = 'none'; begin(); }
 }
 function build(root) {
   const SH = LITE ? 2 : 5; M = makeMaterials(SH); envMap(); skybox();
@@ -269,7 +270,7 @@ $('bPause').onclick = () => { pause(); $('bPause').blur(); };
 const vr = new VR(renderer, scene, camera, {
   start() { shake = 0; fpsN = fpsT = 0; $('vr').textContent = 'Leave VR'; }, hide() { if (!paused) pause(); },
   end() { $('vr').textContent = 'Enter VR'; pads.read([]); frames = 0; fpsN = fpsT = 0; if (!paused) pause(); resize(); } });
-async function vrCheck() { const ok = await VR.ready(); $('vr').hidden = !ok && !vr.on; } vrCheck(); navigator.xr?.addEventListener?.('devicechange', vrCheck);
+let vrReady = false; async function vrCheck() { vrReady = await VR.ready(); $('vr').hidden = !vrReady && !vr.on; if (vrReady && ready) vr.warm(); } vrCheck(); navigator.xr?.addEventListener?.('devicechange', vrCheck);
 $('vr').onclick = async () => { $('vr').blur(); if (vr.on) return vr.leave(); sound.start(); try { await vr.enter(); } catch (e) { console.warn('VR', e); $('menuSub').textContent = 'VR could not start. Check that the headset is on and ready.'; } };
 function vrFrame(f) { const pad = vr.update(f); if (!pad) return; pads.read([pad]); fx.fire.uniforms.uPx.value = fx.mist.pm.uniforms.uPx.value = vr.lens;
   const lane = table.inLane() && !game.pending, help = 'Triggers: flippers\nGrip: move table   Y: bring it back';

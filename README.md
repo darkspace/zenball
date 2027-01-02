@@ -49,7 +49,7 @@ Everything is synthesised in the browser and placed in 3D, so it is best on head
 ## Layout
 - `src/layout.json` is the single source for the table shape. Blender and the physics both read it, so rerun `npm run assets` after changing it.
 - `blender/slim.mjs` thins the finished garden for the browser, from about 611,000 triangles to 293,000, wherever the change is too small to see.
-- `src/lite.js` spots headsets that run the game themselves (Quest, Pico) and gives them thinner moss, simpler water, a steadier sound buffer, 0.85× VR resolution and 72 pictures a second. Add `?lite` to the address to try it anywhere.
+- `src/lite.js` spots headsets that run the game themselves (Quest, Pico) and gives them thinner moss, simpler water, a steadier sound buffer and 72 pictures a second. Add `?lite` to the address to try it anywhere.
 - `blender/` build.py (models), plants.py, textures.py, bake.py (Cycles light), bed.py, backdrop.py and paint.py (art), skybox.py (the lake garden all around, as separate daylight and lantern-light panoramas). `npm run assets` also writes `zenball.blend`, the editable scene (not stored in the repo).
 - `src/` physics.js, rules.js (no DOM, tested in Node), materials.js, water.js, creatures.js, audio.js (instruments and 3D placement), life.js (birds, crickets, wind, wings), main.js.
 
